@@ -1,4 +1,5 @@
 node_modules/
 dist/
+share/
 *.log
 .claude/

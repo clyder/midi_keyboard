@@ -15,15 +15,30 @@ export interface InstrumentChoice {
   create: Create;
 }
 
+/** The offline version carries every sound inside its own page. See scripts/share.ts. */
+export const OFFLINE = typeof document !== 'undefined' && !!document.querySelector('script[data-sound]');
+/** The offline version uses the set of sounds that may clearly be passed on. */
+export const OFFLINE_KIT = 'FluidR3_GM';
+
+const packed = {
+  async fetch(url: string) {
+    const sound = document.querySelector(`script[data-sound="${CSS.escape(url)}"]`);
+    if (!sound) return new Response(null, { status: 404 });
+    const text = sound.textContent!;
+    return sound.hasAttribute('data-base64') ? fetch(`data:audio/ogg;base64,${text}`) : new Response(text);
+  },
+};
+
 // Browsers only offer the cache on localhost and https.
-const storage = 'caches' in globalThis ? CacheStorage() : undefined;
+const storage = OFFLINE ? packed : 'caches' in globalThis ? CacheStorage() : undefined;
 const shared = storage ? { storage } : {};
+const kit = OFFLINE ? { kit: OFFLINE_KIT } : {};
 
 const gm = (group: string, id: string, name: string): InstrumentChoice => ({
   id,
   name,
   group,
-  create: (context, options) => Soundfont(context, { ...options, ...shared, instrument: id }),
+  create: (context, options) => Soundfont(context, { ...options, ...shared, ...kit, instrument: id }),
 });
 
 export const INSTRUMENTS: InstrumentChoice[] = [

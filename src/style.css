@@ -67,6 +67,8 @@ main.dropping { outline: 3px dashed var(--brass); outline-offset: -10px; }
 #welcome { position: absolute; left: 0; right: 0; top: 14%; padding: 0 20px; text-align: center; pointer-events: none; color: var(--soft); }
 #welcome h1 { font-size: 40px; font-weight: 600; margin: 0 0 8px; color: var(--text); }
 #welcome p { margin: 4px 0; }
+#credits { font-size: 12px; opacity: 0.8; }
+#credits a { color: inherit; pointer-events: auto; }
 #score { position: absolute; top: 12px; right: 16px; margin: 0; display: flex; gap: 22px; padding: 8px 14px; border-radius: 8px; background: rgb(16 35 31 / 0.85); box-shadow: 0 4px 14px rgb(0 0 0 / 0.35); pointer-events: none; }
 dt { color: var(--soft); font-size: 13px; }
 dd { margin: 0; font-size: 24px; font-variant-numeric: tabular-nums; }

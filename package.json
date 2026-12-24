@@ -8,6 +8,7 @@
     "start": "vite --open",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "share": "tsc --noEmit && node scripts/share.ts",
     "test": "vitest run"
   },
   "dependencies": {

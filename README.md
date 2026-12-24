@@ -15,6 +15,12 @@ Use Chrome or Edge. Click **Connect MIDI keyboard** and allow MIDI access. The b
 
 The first time an instrument is chosen, its sound is downloaded and then kept in the browser. Without internet, instruments that were not downloaded yet play a simple tone.
 
+## Use it offline, or give it to someone
+
+`npm run share` packs the app and all its sounds into one file, `share/MIDI Keyboard.html` (about 100 MB), and a smaller `share/MIDI Keyboard.zip` to send. Double-click the HTML file to open it in Chrome or Edge. It needs no installation and no internet.
+
+It plays the Fluid R3 sounds instead of Musyng Kite, because their licence clearly allows passing them on. The grand piano is the same in both.
+
 ## Learn a song
 
 Pick a practice song, or open or drop a file:
@@ -61,6 +67,7 @@ Space plays and pauses. Bluetooth headphones and speakers add a delay, so use a 
 - `src/effects.ts`: the effects chain
 - `src/input.ts`: MIDI and computer keyboard input
 - `src/stage.ts`: drawing the falling notes and piano
+- `scripts/share.ts`: packing the offline version
 - `src/main.ts`: connecting it all to the page
 
 Sounds come from [smplr](https://github.com/danigb/smplr) and its sample libraries.
