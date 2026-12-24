@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MIDI Keyboard</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%23173a34'/><path d='M3 4h3v9H3zM7 4h3v9H7zM11 4h2v9h-2z' fill='%23f4f1ea'/><path d='M5 4h2.500v5H5zM9.500 4H12v5H9.500z' fill='%230b1513'/></svg>" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="row">
+        <button id="midi" type="button"></button>
+        <label>Instrument <select id="instrument"></select></label>
+        <span id="loading" role="status"></span>
+        <span class="spacer"></span>
+        <label>Volume <input id="volume" type="range" min="0" max="100" /></label>
+        <label>Your keyboard
+          <select id="size">
+            <option value="21-108">88 keys</option>
+            <option value="28-103">76 keys</option>
+            <option value="36-96">61 keys</option>
+            <option value="36-84">49 keys</option>
+            <option value="48-72">25 keys</option>
+          </select>
+        </label>
+      </div>
+      <div class="row">
+        <label>Song <select id="song"></select></label>
+        <button id="open" type="button">Open a file</button>
+        <input id="file" type="file" hidden />
+        <span id="practice" class="row" hidden>
+          <fieldset id="mode">
+            <legend>Mode</legend>
+            <label title="The app plays the song for you"><input type="radio" name="mode" value="listen" />Listen</label>
+            <label title="The song waits until you press the right keys"><input type="radio" name="mode" value="wait" />Wait for me</label>
+            <label title="The song keeps going and your timing is scored"><input type="radio" name="mode" value="play" />In time</label>
+          </fieldset>
+          <fieldset id="parts"><legend>Practise</legend></fieldset>
+          <label>Speed <input id="speed" type="range" min="25" max="150" step="5" value="100" /><output id="speedValue"></output></label>
+        </span>
+      </div>
+      <div class="row" id="transport" hidden>
+        <button id="play" type="button" class="main">Play</button>
+        <button id="restart" type="button">Restart</button>
+        <input id="progress" type="range" min="0" step="0.01" value="0" aria-label="Position in the song" />
+        <output id="time"></output>
+      </div>
+    </header>
+    <main>
+      <canvas id="stage" aria-label="Piano keyboard with falling notes"></canvas>
+      <div id="welcome">
+        <h1>Play something</h1>
+        <p>Use your MIDI keyboard, the mouse, or the letters shown on the keys.</p>
+        <p>To learn a song, choose one above or drop a MIDI or MusicXML file here.</p>
+        <p id="octave"></p>
+      </div>
+      <dl id="score" hidden>
+        <div><dt>Accuracy</dt><dd id="accuracy"></dd></div>
+        <div><dt>Streak</dt><dd id="streak"></dd></div>
+      </dl>
+      <p id="notice" role="alert" hidden></p>
+    </main>
+    <dialog id="results">
+      <h2 id="resultTitle"></h2>
+      <p class="big" id="resultAccuracy"></p>
+      <dl id="resultList"></dl>
+      <form method="dialog">
+        <button value="again" class="main">Play again</button>
+        <button value="close">Close</button>
+      </form>
+    </dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

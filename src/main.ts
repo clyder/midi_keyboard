@@ -1,0 +1,393 @@
+import { AudioEngine } from './audio';
+import { ComputerKeys, MidiInput, type KeyHandler, type MidiStatus } from './input';
+import { INSTRUMENTS } from './instruments';
+import { ACCEPTED, loadSong } from './loadSong';
+import { PRACTICE_SONGS } from './practiceSongs';
+import { Session, type Mode } from './session';
+import { defaultParts, noteName, type Song } from './song';
+import { Stage, type KeyLight } from './stage';
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const ui = {
+  midi: $<HTMLButtonElement>('midi'),
+  instrument: $<HTMLSelectElement>('instrument'),
+  loading: $('loading'),
+  volume: $<HTMLInputElement>('volume'),
+  size: $<HTMLSelectElement>('size'),
+  song: $<HTMLSelectElement>('song'),
+  open: $<HTMLButtonElement>('open'),
+  file: $<HTMLInputElement>('file'),
+  practice: $('practice'),
+  mode: $('mode'),
+  parts: $('parts'),
+  speed: $<HTMLInputElement>('speed'),
+  speedValue: $('speedValue'),
+  transport: $('transport'),
+  play: $<HTMLButtonElement>('play'),
+  restart: $<HTMLButtonElement>('restart'),
+  progress: $<HTMLInputElement>('progress'),
+  time: $('time'),
+  welcome: $('welcome'),
+  octave: $('octave'),
+  score: $('score'),
+  accuracy: $('accuracy'),
+  streak: $('streak'),
+  notice: $('notice'),
+  results: $<HTMLDialogElement>('results'),
+};
+
+const saved = {
+  get: (key: string, fallback: string) => localStorage.getItem(`midi_keyboard.${key}`) ?? fallback,
+  set: (key: string, value: string) => localStorage.setItem(`midi_keyboard.${key}`, value),
+};
+
+const audio = new AudioEngine();
+const stage = new Stage($<HTMLCanvasElement>('stage'));
+const pressed = new Map<number, KeyLight>();
+const songs: Song[] = [...PRACTICE_SONGS];
+let session: Session | null = null;
+let parts: number[] = [];
+let mode: Mode = 'wait';
+let playing = false;
+let lastTick = 0;
+let midiConnected = false;
+
+// ---------- Playing keys ----------
+
+const keys: KeyHandler = {
+  down(midi, velocity) {
+    if (!audio.running) {
+      void audio.resume();
+      // Browsers stay silent until the page is clicked once.
+      setTimeout(() => !audio.running && notify('Click anywhere on the page to turn the sound on.'), 300);
+    }
+    audio.noteOn(midi, velocity);
+    let light: KeyLight = 'free';
+    if (session && playing) {
+      tick(performance.now());
+      const result = session.press(midi);
+      if (result !== 'ignored') {
+        light = result === 'wrong' ? 'wrong' : 'right';
+        const text = result === 'wrong' ? 'Wrong' : session.mode === 'wait' ? 'Correct' : result === 'perfect' ? 'Perfect' : 'Good';
+        stage.flash(midi, text, result !== 'wrong');
+      }
+    }
+    pressed.set(midi, light);
+  },
+  up(midi) {
+    audio.noteOff(midi);
+    pressed.delete(midi);
+  },
+  pedal: (down) => audio.setPedal(down),
+};
+
+const computerKeys = new ComputerKeys(keys, showOctave);
+const midiInput = new MidiInput(keys, showMidiStatus);
+
+const pointers = new Map<number, number | null>();
+const canvas = $<HTMLCanvasElement>('stage');
+canvas.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return;
+  canvas.setPointerCapture(e.pointerId);
+  movePointer(e);
+});
+canvas.addEventListener('pointermove', (e) => pointers.has(e.pointerId) && movePointer(e));
+for (const type of ['pointerup', 'pointercancel'] as const) {
+  canvas.addEventListener(type, (e) => {
+    const midi = pointers.get(e.pointerId);
+    if (midi != null) keys.up(midi);
+    pointers.delete(e.pointerId);
+  });
+}
+function movePointer(e: PointerEvent) {
+  const midi = stage.keyAt(e.clientX, e.clientY);
+  const before = pointers.get(e.pointerId);
+  if (midi === before) return;
+  if (before != null) keys.up(before);
+  pointers.set(e.pointerId, midi);
+  if (midi !== null) keys.down(midi, 90);
+}
+
+function showOctave() {
+  const { base, labels } = computerKeys;
+  ui.octave.textContent = `Letters start at ${noteName(base)}. ${labels.KeyZ} and ${labels.KeyX} move them an octave.`;
+}
+
+function showMidiStatus(status: MidiStatus) {
+  ui.midi.dataset.state = status.state;
+  // The typing letters would only get in the way next to a real keyboard.
+  midiConnected = status.state === 'connected';
+  ui.midi.disabled = status.state === 'unsupported';
+  ui.midi.textContent = {
+    unsupported: 'This browser has no MIDI support. Use Chrome or Edge.',
+    off: 'Connect MIDI keyboard',
+    denied: 'MIDI was blocked. Allow it in the site settings, then click here',
+    none: 'No MIDI keyboard found. Plug one in',
+    connected: status.state === 'connected' ? status.names.join(', ') : '',
+    busy: status.state === 'busy' ? `${status.names.join(', ')} is in use by another program` : '',
+  }[status.state];
+}
+
+// ---------- Songs ----------
+
+function refreshSongList(selected: number | null) {
+  ui.song.replaceChildren(
+    new Option('None, just play', ''),
+    ...songs.map((s, i) => new Option(s.title, String(i))),
+  );
+  ui.song.value = selected === null ? '' : String(selected);
+}
+
+function chooseSong(index: number | null) {
+  setPlaying(false);
+  const song = index === null ? null : songs[index];
+  ui.notice.hidden = true;
+  refreshSongList(index);
+  ui.practice.hidden = ui.transport.hidden = !song;
+  ui.welcome.hidden = !!song;
+  if (!song) {
+    session = null;
+    ui.score.hidden = true;
+    return;
+  }
+  parts = defaultParts(song);
+  ui.progress.max = String(song.duration);
+  drawParts(song);
+  rebuildSession(song, 0);
+  if (song.warnings.length) notify(song.warnings.join(' '));
+}
+
+function drawParts(song: Song) {
+  const legend = ui.parts.querySelector('legend')!;
+  const colours = ['#e9b44c', '#7cc4e8'];
+  ui.parts.replaceChildren(
+    legend,
+    ...song.parts.map((name, i) => {
+      const label = document.createElement('label');
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.checked = parts.includes(i);
+      box.addEventListener('change', () => {
+        parts = song.parts.map((_, p) => p).filter((p) => (p === i ? box.checked : parts.includes(p)));
+        drawParts(song);
+        rebuildSession(song);
+      });
+      label.style.setProperty('--part', colours[parts.indexOf(i)] ?? 'transparent');
+      label.append(box, name);
+      return label;
+    }),
+  );
+}
+
+/** Applies new practice settings, keeping the place in the song. */
+function rebuildSession(song: Song, at = session?.position ?? 0) {
+  audio.stopAuto();
+  const [low, high] = range();
+  session = new Session(song, { mode, parts, speed: speed(), range: [low, high] });
+  if (at > 0) session.seek(at);
+  if (mode !== 'listen' && session.practised === 0) {
+    notify('Nothing to practise with these settings, so the app plays it all.');
+  }
+  ui.score.hidden = mode === 'listen';
+  showProgress();
+}
+
+async function openFile(file: File | undefined) {
+  if (!file) return;
+  try {
+    songs.push(loadSong(new Uint8Array(await file.arrayBuffer()), file.name));
+    chooseSong(songs.length - 1);
+  } catch (error) {
+    notify(error instanceof Error ? error.message : 'This file could not be opened.');
+  }
+}
+
+// ---------- Transport ----------
+
+const speed = () => Number(ui.speed.value) / 100;
+const range = () => ui.size.value.split('-').map(Number) as [number, number];
+
+function setPlaying(on: boolean) {
+  playing = on && !!session;
+  if (playing) {
+    void audio.resume();
+    if (session!.finished) session!.seek(0);
+    lastTick = performance.now();
+  } else {
+    audio.stopAuto();
+  }
+  ui.play.textContent = playing ? 'Pause' : 'Play';
+}
+
+function seek(time: number) {
+  audio.stopAuto();
+  session?.seek(time);
+  showProgress();
+}
+
+function tick(now: number) {
+  if (!session || !playing) return;
+  // A long stall, such as a dragged window, should not skip music.
+  const elapsed = Math.min(0.25, Math.max(0, (now - lastTick) / 1000));
+  lastTick = now;
+  for (const { note, delay } of session.advance(elapsed)) {
+    audio.playAuto(note.midi, note.velocity, delay, note.duration / session.speed);
+  }
+}
+
+function frame(now: number) {
+  tick(now);
+  if (playing) showProgress();
+  stage.draw({ session, parts, pressed, label: (m) => (midiConnected ? undefined : computerKeys.labelFor(m)) });
+  if (session?.finished && playing) {
+    setPlaying(false);
+    if (session.accuracy !== null) showResults(session);
+  }
+  requestAnimationFrame(frame);
+}
+
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+function showProgress() {
+  if (!session) return;
+  const at = Math.min(session.song.duration, Math.max(0, session.position));
+  ui.progress.value = String(at);
+  ui.time.textContent = `${clock(at)} / ${clock(session.song.duration)}`;
+  ui.accuracy.textContent = session.accuracy === null ? '–' : `${Math.round(session.accuracy * 100)}%`;
+  ui.streak.textContent = String(session.score.streak);
+}
+
+function showResults({ score, song, mode, accuracy }: Session) {
+  $('resultTitle').textContent = song.title;
+  $('resultAccuracy').textContent = `${Math.round(accuracy! * 100)}%`;
+  const rows: [string, number][] =
+    mode === 'wait'
+      ? [['Correct', score.good], ['Wrong keys', score.wrong]]
+      : [['Perfect', score.perfect], ['Good', score.good], ['Missed', score.missed], ['Wrong keys', score.wrong]];
+  rows.push(['Best streak', score.bestStreak]);
+  $('resultList').replaceChildren(
+    ...rows.map(([name, value]) => {
+      const row = document.createElement('div');
+      row.append(Object.assign(document.createElement('dt'), { textContent: name }));
+      row.append(Object.assign(document.createElement('dd'), { textContent: String(value) }));
+      return row;
+    }),
+  );
+  ui.results.returnValue = '';
+  ui.results.showModal();
+}
+
+let noticeTimer = 0;
+function notify(message: string) {
+  ui.notice.textContent = message;
+  ui.notice.hidden = false;
+  clearTimeout(noticeTimer);
+  noticeTimer = window.setTimeout(() => (ui.notice.hidden = true), 7000);
+}
+
+// ---------- Wiring ----------
+
+const groups = new Map<string, HTMLOptGroupElement>();
+for (const { id, name, group } of INSTRUMENTS) {
+  if (!groups.has(group)) {
+    groups.set(group, Object.assign(document.createElement('optgroup'), { label: group }));
+  }
+  groups.get(group)!.append(new Option(name, id));
+}
+ui.instrument.append(...groups.values());
+
+audio.onStatus = (status) => {
+  ui.loading.textContent =
+    status.state === 'loading'
+      ? `Loading sound ${status.percent}%`
+      : status.state === 'failed'
+        ? 'Could not load this sound. Check the internet connection. Using a simple tone.'
+        : '';
+};
+ui.instrument.addEventListener('change', () => {
+  saved.set('instrument', ui.instrument.value);
+  void audio.setInstrument(ui.instrument.value);
+});
+ui.volume.addEventListener('input', () => {
+  saved.set('volume', ui.volume.value);
+  audio.setVolume(Number(ui.volume.value) / 100);
+});
+ui.size.addEventListener('change', () => {
+  saved.set('size', ui.size.value);
+  stage.setRange(...range());
+  if (session) rebuildSession(session.song);
+});
+ui.midi.addEventListener('click', () => {
+  void audio.resume();
+  void midiInput.connect();
+});
+ui.song.addEventListener('change', () => chooseSong(ui.song.value === '' ? null : Number(ui.song.value)));
+ui.file.accept = ACCEPTED;
+ui.open.addEventListener('click', () => ui.file.click());
+ui.file.addEventListener('change', async () => {
+  await openFile(ui.file.files?.[0]);
+  ui.file.value = '';
+});
+ui.mode.querySelectorAll('input').forEach((radio) => {
+  radio.checked = radio.value === mode;
+  radio.addEventListener('change', () => {
+    mode = radio.value as Mode;
+    if (session) rebuildSession(session.song);
+  });
+});
+ui.speed.addEventListener('input', () => {
+  ui.speedValue.textContent = `${ui.speed.value}%`;
+  if (session) session.speed = speed();
+});
+ui.play.addEventListener('click', () => setPlaying(!playing));
+ui.restart.addEventListener('click', () => {
+  seek(0);
+  setPlaying(true);
+});
+ui.progress.addEventListener('input', () => seek(Number(ui.progress.value)));
+ui.results.addEventListener('close', () => {
+  if (ui.results.returnValue !== 'again') return;
+  seek(0);
+  setPlaying(true);
+});
+
+addEventListener('keydown', (e) => {
+  const busy = e.target instanceof HTMLButtonElement || e.target instanceof HTMLSelectElement;
+  if (e.code !== 'Space' || e.repeat || busy || !session || ui.results.open) return;
+  e.preventDefault();
+  setPlaying(!playing);
+});
+// After a mouse click, hand the computer keyboard back to the piano.
+document.addEventListener('click', (e) => {
+  const el = document.activeElement;
+  if (e.detail > 0 && el instanceof HTMLElement && !(el instanceof HTMLSelectElement)) el.blur();
+});
+document.querySelectorAll('select').forEach((s) => s.addEventListener('change', () => s.blur()));
+document.addEventListener('pointerdown', () => void audio.resume());
+document.addEventListener('visibilitychange', () => document.hidden && setPlaying(false));
+
+const main = document.querySelector('main')!;
+addEventListener('dragover', (e) => {
+  e.preventDefault();
+  main.classList.add('dropping');
+});
+addEventListener('dragleave', (e) => !e.relatedTarget && main.classList.remove('dropping'));
+addEventListener('drop', (e) => {
+  e.preventDefault();
+  main.classList.remove('dropping');
+  void openFile(e.dataTransfer?.files[0]);
+});
+
+ui.instrument.value = saved.get('instrument', 'grand');
+if (!ui.instrument.value) ui.instrument.value = 'grand';
+ui.volume.value = saved.get('volume', '80');
+ui.size.value = saved.get('size', '21-108');
+if (!ui.size.value) ui.size.value = '21-108';
+ui.speedValue.textContent = `${ui.speed.value}%`;
+audio.setVolume(Number(ui.volume.value) / 100);
+stage.setRange(...range());
+refreshSongList(null);
+showOctave();
+void audio.setInstrument(ui.instrument.value);
+void midiInput.connectIfAllowed();
+requestAnimationFrame(frame);

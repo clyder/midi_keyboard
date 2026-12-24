@@ -1,0 +1,48 @@
+# MIDI Keyboard
+
+A piano app for the browser. Play it with a MIDI keyboard, the mouse or the computer keyboard, change instruments, and learn songs from falling notes with an accuracy score.
+
+## Start
+
+Double-click `start.bat`, or run:
+
+```
+npm install
+npm start
+```
+
+Use Chrome or Edge. Click **Connect MIDI keyboard** and allow MIDI access. The browser remembers this for next time.
+
+The first time an instrument is chosen, its sound is downloaded and then kept in the browser. Without internet, instruments that were not downloaded yet play a simple tone.
+
+## Learn a song
+
+Pick a practice song, or open or drop a file:
+
+| File | Notes |
+| --- | --- |
+| MIDI (`.mid`, `.midi`) | Drum tracks are left out. A single track is split into hands at middle C. |
+| MusicXML (`.musicxml`, `.xml`, `.mxl`) | Sheet music, as exported by MuseScore and others. Repeats and numbered endings are followed. D.C., D.S. and coda jumps are not. |
+
+PDFs and photos of sheet music must be converted to MusicXML first, for example with Audiveris.
+
+- **Listen**: the app plays the song.
+- **Wait for me**: the song stops until you press the right keys.
+- **In time**: the song keeps going. Within 0.07 seconds is Perfect, within 0.18 seconds is Good.
+
+Accuracy is correct notes divided by correct, missed and wrong notes. Only the moment a key goes down is scored, not how long it is held. Untick a hand to have the app play it. Notes outside the keyboard size you choose are also played for you.
+
+Space plays and pauses. Bluetooth headphones and speakers add a delay, so use a cable or the built-in speakers for playing.
+
+## Development
+
+`npm run dev` starts the app, `npm test` runs the tests, `npm run build` type-checks and builds to `dist`.
+
+- `src/session.ts`: following a song and scoring, with no audio or screen code
+- `src/midiFile.ts`, `src/musicXml.ts`: reading files
+- `src/audio.ts`, `src/instruments.ts`: sound
+- `src/input.ts`: MIDI and computer keyboard input
+- `src/stage.ts`: drawing the falling notes and piano
+- `src/main.ts`: connecting it all to the page
+
+Sounds come from [smplr](https://github.com/danigb/smplr) and its sample libraries.

@@ -1,0 +1,68 @@
+:root {
+  color-scheme: dark;
+  --stage: #173a34;
+  --bar: #10231f;
+  --line: #2f544c;
+  --text: #f4f1ea;
+  --soft: #a9c0b9;
+  --brass: #e9b44c;
+  font: 15px/1.4 Bahnschrift, 'DIN Alternate', system-ui, sans-serif;
+  color: var(--text);
+  background: var(--stage);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+header { background: var(--bar); padding: 10px 14px; display: grid; gap: 10px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.spacer { flex: 1; }
+label { color: var(--soft); display: inline-flex; align-items: center; gap: 8px; }
+
+button, select {
+  font: inherit; color: var(--text); background: var(--stage);
+  border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; min-height: 34px;
+}
+button { cursor: pointer; }
+button:hover, select:hover { border-color: var(--soft); }
+button.main { background: var(--brass); border-color: var(--brass); color: var(--bar); font-weight: 600; min-width: 84px; }
+button.main:hover { background: #f4c566; }
+:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+select { max-width: 260px; }
+input[type='range'], input[type='checkbox'], input[type='radio'] { accent-color: var(--brass); }
+input[type='range'] { width: 110px; }
+output { font-variant-numeric: tabular-nums; color: var(--text); }
+#speedValue { min-width: 3.2em; }
+
+#midi::before { content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; background: #7b8f89; }
+#midi[data-state='connected']::before { background: #8fe0a6; }
+#midi[data-state='busy']::before, #midi[data-state='denied']::before { background: #ff6b57; }
+#loading { color: var(--soft); }
+
+fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; max-height: 84px; overflow: auto; }
+legend { float: left; padding: 0; margin-right: 4px; color: var(--soft); }
+fieldset label { color: var(--text); gap: 5px; cursor: pointer; }
+#parts label { border-bottom: 3px solid var(--part, transparent); }
+#transport { flex-wrap: nowrap; }
+#progress { flex: 1; width: auto; }
+#time { white-space: nowrap; }
+
+main { position: relative; flex: 1; min-height: 0; }
+main.dropping { outline: 3px dashed var(--brass); outline-offset: -10px; }
+#stage { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+#welcome { position: absolute; left: 0; right: 0; top: 14%; padding: 0 20px; text-align: center; pointer-events: none; color: var(--soft); }
+#welcome h1 { font-size: 40px; font-weight: 600; margin: 0 0 8px; color: var(--text); }
+#welcome p { margin: 4px 0; }
+#score { position: absolute; top: 12px; right: 16px; margin: 0; display: flex; gap: 22px; padding: 8px 14px; border-radius: 8px; background: rgb(16 35 31 / 0.85); pointer-events: none; }
+dt { color: var(--soft); font-size: 13px; }
+dd { margin: 0; font-size: 24px; font-variant-numeric: tabular-nums; }
+#notice { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); margin: 0; max-width: min(620px, 90%); padding: 10px 16px; border-radius: 8px; background: #f4f1ea; color: #10231f; }
+
+dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--bar); color: var(--text); padding: 26px 30px; min-width: 320px; max-width: 92vw; }
+dialog::backdrop { background: rgb(0 0 0 / 0.5); }
+dialog h2 { margin: 0; font-size: 18px; font-weight: 400; color: var(--soft); }
+dialog .big { font-size: 60px; line-height: 1.1; margin: 4px 0 14px; }
+dialog dl { margin: 0 0 20px; }
+dialog dl div { display: flex; justify-content: space-between; padding: 4px 0; }
+dialog dt { font-size: 15px; }
+dialog dd { font-size: 16px; }
+dialog form { display: flex; gap: 10px; }

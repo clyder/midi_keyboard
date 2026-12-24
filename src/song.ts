@@ -1,0 +1,48 @@
+export interface SongNote {
+  midi: number;
+  /** Start, in seconds at 100% speed. */
+  time: number;
+  /** Length, in seconds at 100% speed. */
+  duration: number;
+  /** 0-127 */
+  velocity: number;
+  /** Index into Song.parts. */
+  part: number;
+}
+
+export interface Song {
+  title: string;
+  notes: SongNote[];
+  /** Hands or instruments that can be practised separately. */
+  parts: string[];
+  /** Start time of each bar, in seconds. */
+  bars: number[];
+  duration: number;
+  /** Things in the file that could not be followed, in plain words. */
+  warnings: string[];
+}
+
+const NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+
+export const isBlack = (midi: number) => [1, 3, 6, 8, 10].includes(midi % 12);
+export const pitchClassName = (midi: number) => NAMES[midi % 12];
+export const noteName = (midi: number) => NAMES[midi % 12] + (Math.floor(midi / 12) - 1);
+
+export function finishSong(song: Omit<Song, 'duration'>): Song {
+  const notes = song.notes
+    .filter((n) => n.midi >= 0 && n.midi <= 127)
+    .sort((a, b) => a.time - b.time || a.midi - b.midi);
+  if (notes.length === 0) throw new Error('This file has no notes to play.');
+  const duration = notes.reduce((end, n) => Math.max(end, n.time + n.duration), 0);
+  return { ...song, notes, duration };
+}
+
+/** Which parts to practise when a song is first opened. */
+export function defaultParts(song: Song): number[] {
+  const all = song.parts.map((_, i) => i);
+  if (all.length <= 2) return all;
+  const named = all.filter((i) => /piano|\bleft\b|\bright\b/i.test(song.parts[i]));
+  if (named.length > 0 && named.length <= 2) return named;
+  const counts = all.map((i) => song.notes.filter((n) => n.part === i).length);
+  return [counts.indexOf(Math.max(...counts))];
+}
