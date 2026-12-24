@@ -102,3 +102,8 @@ it('explains files it cannot use', () => {
   expect(() => load('<html></html>', 'a.xml')).toThrow(/not a music score/);
   expect(() => load('<a', 'a.xml')).toThrow(/damaged/);
 });
+
+it('keeps time over cue notes without playing them', () => {
+  const s = load(xml(`<part id="P1"><measure>${n('C', 5, 1, '', '<cue/>')}${n('D', 5, 1)}</measure></part>`));
+  expect(s.notes.map((x) => [x.midi, x.time])).toEqual([[74, 0.5]]);
+});

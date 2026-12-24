@@ -23,6 +23,7 @@ Pick a practice song, or open or drop a file:
 | --- | --- |
 | MIDI (`.mid`, `.midi`) | Drum tracks are left out. A single track is split into hands at middle C. |
 | MusicXML (`.musicxml`, `.xml`, `.mxl`) | Sheet music, as exported by MuseScore and others. Repeats and numbered endings are followed. D.C., D.S. and coda jumps are not. |
+| MuseScore (`.mscz`, `.mscx`) | Files from MuseScore 2, 3 and 4 (up to 4.7), opened directly. The same limits on jumps apply, and drum parts are left out. |
 
 PDFs and photos of sheet music must be converted to MusicXML first, for example with Audiveris.
 
@@ -55,7 +56,7 @@ Space plays and pauses. Bluetooth headphones and speakers add a delay, so use a 
 `npm run dev` starts the app, `npm test` runs the tests, `npm run build` type-checks and builds to `dist`.
 
 - `src/session.ts`: following a song and scoring, with no audio or screen code
-- `src/midiFile.ts`, `src/musicXml.ts`: reading files
+- `src/midiFile.ts`, `src/musicXml.ts`, `src/museScore.ts`: reading files; `src/score.ts` puts the bars of a score in playing order
 - `src/audio.ts`, `src/instruments.ts`: sound
 - `src/effects.ts`: the effects chain
 - `src/input.ts`: MIDI and computer keyboard input
