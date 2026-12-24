@@ -34,6 +34,8 @@ Accuracy is correct notes divided by correct, missed and wrong notes. Only the m
 
 To practise a difficult section, choose its bars next to **Loop bars**. Bar numbers are shown on the left of the falling notes. Each round starts with two seconds to get ready and gets its own accuracy.
 
+Pressing a key sends a wave of light up its lane, brighter the harder you play. It is left out if Windows is set to show fewer animations.
+
 ## Key sensitivity
 
 Move **Key sensitivity** to the right if soft playing is too quiet, or to the left if everything comes out too loud. After each note it shows how hard you pressed and the loudness used, from 1 to 127. It only affects a MIDI keyboard.

@@ -13,7 +13,6 @@
         <button id="midi" type="button"></button>
         <label>Instrument <select id="instrument"></select></label>
         <button id="effectsButton" type="button" aria-expanded="false" aria-controls="effects">Effects</button>
-        <span id="loading" role="status"></span>
         <span class="spacer"></span>
         <label title="Right: soft playing sounds louder. Left: you need to press harder. After each note you see how hard you pressed, and the loudness used (1 to 127).">Key sensitivity
           <input id="touch" type="range" min="-100" max="100" step="5" list="touchMiddle" />
@@ -77,6 +76,7 @@
         <div id="roundBox" hidden><dt>Last round</dt><dd id="round"></dd></div>
         <div><dt>Streak</dt><dd id="streak"></dd></div>
       </dl>
+      <p id="loading" role="status"></p>
       <p id="notice" role="alert" hidden></p>
     </main>
     <dialog id="results">

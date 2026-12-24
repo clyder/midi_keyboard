@@ -87,6 +87,7 @@ const keys: KeyHandler = {
       }
     }
     pressed.set(midi, light);
+    stage.wave(midi, light, velocity / 127);
   },
   up(midi) {
     audio.noteOff(midi);
@@ -284,6 +285,7 @@ function tick(now: number) {
   if (session.rounds.length > rounds) audio.stopAuto();
   for (const { note, delay } of due) {
     audio.playAuto(note.midi, note.velocity, delay, note.duration / session.speed);
+    stage.waveForNote(note, session, parts);
   }
 }
 
