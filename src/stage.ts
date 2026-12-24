@@ -134,6 +134,12 @@ export class Stage {
       ctx.fillStyle = 'rgba(255,255,255,0.45)';
       ctx.fillText(String(i + 1), 6, y - 5);
     });
+    if (!session.loop) return;
+    ctx.fillStyle = PART_COLOURS[0].white;
+    for (const time of [session.loop.start, session.loop.end]) {
+      const y = this.yAt(time, session.position);
+      if (y >= 0 && y <= this.pianoTop) ctx.fillRect(0, y - 1, this.width, 2);
+    }
   }
 
   private yAt(time: number, position: number) {
@@ -154,7 +160,7 @@ export class Stage {
     ctx.textAlign = 'center';
     for (const note of session.notes) {
       if (note.time > session.position + VISIBLE) break;
-      if (note.time + note.duration < session.position || note.state === 'skipped') continue;
+      if (note.time + note.duration < session.position || note.state === 'skipped' || !session.includes(note)) continue;
       const key = this.byMidi.get(note.midi);
       if (!key) continue;
       const bottom = this.yAt(note.time, session.position);
@@ -193,7 +199,7 @@ export class Stage {
       for (const n of session.notes) {
         // While waiting, notes at this exact moment have not sounded yet.
         if (session.waiting ? n.time >= session.position : n.time > session.position) break;
-        if (n.state === 'auto' && n.time + n.duration > session.position) {
+        if (n.state === 'auto' && session.includes(n) && n.time + n.duration > session.position) {
           lit.set(n.midi, this.colours(n, session, parts).white);
         }
       }

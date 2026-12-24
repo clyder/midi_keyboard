@@ -4,7 +4,7 @@ import { ComputerKeys, MidiInput, type KeyHandler, type MidiStatus } from './inp
 import { INSTRUMENTS } from './instruments';
 import { ACCEPTED, loadSong } from './loadSong';
 import { PRACTICE_SONGS } from './practiceSongs';
-import { Session, type Mode } from './session';
+import { Session, loopBars, type Mode } from './session';
 import { defaultParts, noteName, type Song } from './song';
 import { applyTouch } from './touch';
 import { Stage, type KeyLight } from './stage';
@@ -31,6 +31,11 @@ const ui = {
   restart: $<HTMLButtonElement>('restart'),
   progress: $<HTMLInputElement>('progress'),
   time: $('time'),
+  loop: $<HTMLInputElement>('loop'),
+  loopFrom: $<HTMLInputElement>('loopFrom'),
+  loopTo: $<HTMLInputElement>('loopTo'),
+  roundBox: $('roundBox'),
+  round: $('round'),
   welcome: $('welcome'),
   octave: $('octave'),
   score: $('score'),
@@ -177,6 +182,11 @@ function chooseSong(index: number | null) {
   parts = defaultParts(song);
   ui.progress.max = String(song.duration);
   drawParts(song);
+  const bars = barCount(song);
+  ui.loop.checked = false;
+  ui.loopFrom.max = ui.loopTo.max = String(bars);
+  ui.loopFrom.value = '1';
+  ui.loopTo.value = String(Math.min(4, bars));
   rebuildSession(song, 0);
   if (song.warnings.length) notify(song.warnings.join(' '));
 }
@@ -203,11 +213,26 @@ function drawParts(song: Song) {
   );
 }
 
+/** Leaves out an empty bar at the very end, which some files have. */
+const barCount = (song: Song) => Math.max(1, song.bars.filter((b) => b < song.duration - 0.05).length);
+
+/** Reads the loop fields, putting right anything out of range. */
+function readLoop(song: Song) {
+  const clamp = (field: HTMLInputElement, low: number) => {
+    const value = Math.min(barCount(song), Math.max(low, Math.round(Number(field.value)) || low));
+    field.value = String(value);
+    return value;
+  };
+  const first = clamp(ui.loopFrom, 1);
+  const last = clamp(ui.loopTo, first);
+  return ui.loop.checked ? loopBars(song, first, last) : null;
+}
+
 /** Applies new practice settings, keeping the place in the song. */
 function rebuildSession(song: Song, at = session?.position ?? 0) {
   audio.stopAuto();
   const [low, high] = range();
-  session = new Session(song, { mode, parts, speed: speed(), range: [low, high] });
+  session = new Session(song, { mode, parts, speed: speed(), range: [low, high], loop: readLoop(song) });
   if (at > 0) session.seek(at);
   if (mode !== 'listen' && session.practised === 0) {
     notify('Nothing to practise with these settings, so the app plays it all.');
@@ -254,7 +279,10 @@ function tick(now: number) {
   // A long stall, such as a dragged window, should not skip music.
   const elapsed = Math.min(0.25, Math.max(0, (now - lastTick) / 1000));
   lastTick = now;
-  for (const { note, delay } of session.advance(elapsed)) {
+  const rounds = session.rounds.length;
+  const due = session.advance(elapsed);
+  if (session.rounds.length > rounds) audio.stopAuto();
+  for (const { note, delay } of due) {
     audio.playAuto(note.midi, note.velocity, delay, note.duration / session.speed);
   }
 }
@@ -279,6 +307,9 @@ function showProgress() {
   ui.time.textContent = `${clock(at)} / ${clock(session.song.duration)}`;
   ui.accuracy.textContent = session.accuracy === null ? '–' : `${Math.round(session.accuracy * 100)}%`;
   ui.streak.textContent = String(session.score.streak);
+  const last = session.rounds.at(-1);
+  ui.roundBox.hidden = last == null;
+  if (last != null) ui.round.textContent = `${Math.round(last * 100)}%`;
 }
 
 function showResults({ score, song, mode, accuracy }: Session) {
@@ -442,6 +473,14 @@ ui.restart.addEventListener('click', () => {
   seek(0);
   setPlaying(true);
 });
+ui.loop.addEventListener('change', () => session && rebuildSession(session.song));
+for (const field of [ui.loopFrom, ui.loopTo]) {
+  field.addEventListener('change', () => {
+    // Choosing bars means you want to loop them.
+    ui.loop.checked = true;
+    if (session) rebuildSession(session.song);
+  });
+}
 ui.progress.addEventListener('input', () => seek(Number(ui.progress.value)));
 ui.results.addEventListener('close', () => {
   if (ui.results.returnValue !== 'again') return;
@@ -458,7 +497,8 @@ addEventListener('keydown', (e) => {
 // After a mouse click, hand the computer keyboard back to the piano.
 document.addEventListener('click', (e) => {
   const el = document.activeElement;
-  if (e.detail > 0 && el instanceof HTMLElement && !(el instanceof HTMLSelectElement)) el.blur();
+  const typing = el instanceof HTMLSelectElement || (el instanceof HTMLInputElement && el.type === 'number');
+  if (e.detail > 0 && el instanceof HTMLElement && !typing) el.blur();
 });
 document.querySelectorAll('select').forEach((s) => s.addEventListener('change', () => s.blur()));
 document.addEventListener('pointerdown', () => void audio.resume());

@@ -36,6 +36,19 @@ const CHORD_SPREAD = 0.05;
 /** Auto-played notes are handed to the audio clock this far ahead, for steady timing. */
 const LOOKAHEAD = 0.06;
 const LEAD_IN = 2;
+/** Played files are rarely exact, so a note just before a bar line belongs to the next bar. */
+const BAR_SLACK = 0.03;
+
+/** A stretch of the song to repeat, in song seconds. */
+export interface Loop {
+  start: number;
+  end: number;
+}
+
+/** The stretch covered by some bars, counted from 1 and including the last. */
+export function loopBars(song: Song, first: number, last: number): Loop {
+  return { start: song.bars[first - 1], end: song.bars[last] ?? song.duration + 1 };
+}
 
 export interface SessionOptions {
   mode: Mode;
@@ -43,6 +56,7 @@ export interface SessionOptions {
   speed: number;
   /** Lowest and highest key on the player's keyboard. */
   range: [number, number];
+  loop?: Loop | null;
 }
 
 const emptyScore = (): Score => ({ perfect: 0, good: 0, missed: 0, wrong: 0, streak: 0, bestStreak: 0 });
@@ -56,6 +70,9 @@ export class Session {
   waiting = false;
   finished = false;
   score = emptyScore();
+  readonly loop: Loop | null;
+  /** Accuracy of each finished round of the loop. Null if nothing was scored. */
+  readonly rounds: (number | null)[] = [];
   private nextAuto = 0;
   private nextPending = 0;
 
@@ -65,6 +82,7 @@ export class Session {
   ) {
     this.mode = options.mode;
     this.speed = options.speed;
+    this.loop = options.loop ?? null;
     const [low, high] = options.range;
     this.notes = song.notes.map((n) => ({
       ...n,
@@ -74,11 +92,22 @@ export class Session {
           ? 'pending'
           : 'auto',
     }));
-    this.position = -LEAD_IN * this.speed;
+    this.position = 0;
+    this.seek(0);
+  }
+
+  /** Whether a note is part of what is being played. */
+  includes(note: SongNote): boolean {
+    const { loop } = this;
+    return !loop || (note.time >= loop.start - BAR_SLACK && note.time < loop.end - BAR_SLACK);
+  }
+
+  private get begin() {
+    return this.loop?.start ?? 0;
   }
 
   get practised(): number {
-    return this.notes.filter((n) => n.state !== 'auto').length;
+    return this.notes.filter((n) => n.state !== 'auto' && this.includes(n)).length;
   }
 
   get accuracy(): number | null {
@@ -89,12 +118,16 @@ export class Session {
 
   /** Jumps to a time and starts a fresh score from there. */
   seek(time: number) {
-    this.position = time <= 0 ? -LEAD_IN * this.speed : Math.min(time, this.song.duration);
+    const end = this.loop?.end ?? Infinity;
+    this.position =
+      time <= this.begin || time >= end
+        ? this.begin - LEAD_IN * this.speed
+        : Math.min(time, this.song.duration);
     this.score = emptyScore();
     this.finished = false;
     this.waiting = false;
     for (const n of this.notes) {
-      if (n.state !== 'auto') n.state = n.time < this.position ? 'skipped' : 'pending';
+      if (n.state !== 'auto') n.state = n.time >= this.position && this.includes(n) ? 'pending' : 'skipped';
     }
     const first = this.notes.findIndex((n) => n.time >= this.position);
     this.nextAuto = first < 0 ? this.notes.length : first;
@@ -127,11 +160,19 @@ export class Session {
       const note = this.notes[this.nextAuto];
       // While waiting, the accompaniment holds back so it lands with the player.
       if (this.waiting ? note.time >= limit : note.time > limit) break;
-      if (note.state === 'auto') due.push({ note, delay: Math.max(0, (note.time - this.position) / this.speed) });
+      if (note.state === 'auto' && this.includes(note)) due.push({ note, delay: Math.max(0, (note.time - this.position) / this.speed) });
       this.nextAuto++;
     }
 
-    if (this.position >= this.song.duration + 0.5 * this.speed && !this.firstPending()) this.finished = true;
+    if (this.loop) {
+      // In time, leave room for a late last note before going round again.
+      const grace = this.mode === 'play' ? GOOD_WINDOW * this.speed : 0;
+      const end = Math.min(this.loop.end, this.song.duration);
+      if (this.position > end + grace && !this.firstPending()) {
+        this.rounds.push(this.accuracy);
+        this.seek(this.loop.start);
+      }
+    } else if (this.position >= this.song.duration + 0.5 * this.speed && !this.firstPending()) this.finished = true;
     return due;
   }
 
@@ -158,7 +199,7 @@ export class Session {
 
   private pressInTime(midi: number, first: SessionNote): Judgement {
     const window = GOOD_WINDOW * this.speed;
-    if (this.position < first.time - window && this.score.streak === 0 && this.position < 0) return 'ignored';
+    if (this.position < first.time - window && this.score.streak === 0 && this.position < this.begin) return 'ignored';
     let best: SessionNote | undefined;
     for (let i = this.nextPending; i < this.notes.length; i++) {
       const n = this.notes[i];

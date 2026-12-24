@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Session, type Mode } from '../src/session';
+import { Session, loopBars, type Mode } from '../src/session';
 import { PRACTICE_SONGS } from '../src/practiceSongs';
 import { finishSong } from '../src/song';
 
@@ -86,6 +86,49 @@ describe('play mode', () => {
     expect(run(s, 0.5)).toEqual([]);
     expect(s.press(72)).toBe('perfect');
     expect(s.accuracy).toBe(1);
+  });
+});
+
+describe('looping', () => {
+  const bars = finishSong({
+    title: 't', parts: ['R', 'L'], bars: [0, 1, 2, 3], warnings: [],
+    // The third note is slightly early, as in files recorded by hand.
+    notes: [note(60, 0), note(62, 1), note(64, 1.99), note(65, 3), note(40, 1, 1), note(41, 2, 1)],
+  });
+  const looped = (mode: Mode) =>
+    new Session(bars, { mode, parts: [0], speed: 1, range: [21, 108], loop: loopBars(bars, 2, 2) });
+
+  it('repeats only the chosen bars and scores each round', () => {
+    const s = looped('play');
+    expect(s.practised).toBe(1);
+    expect(s.position).toBe(-1);
+    run(s, 2);
+    expect(s.press(62)).toBe('perfect');
+    const played = run(s, 1.3);
+    expect(played).toEqual([]);
+    expect(s.rounds).toEqual([1]);
+    expect(s.score.perfect).toBe(0);
+    expect(run(s, 3.2)).toEqual([40]);
+    expect(s.rounds).toEqual([1, 0]);
+    expect(s.finished).toBe(false);
+  });
+  it('waits for the player in every round', () => {
+    const s = looped('wait');
+    for (let i = 1; i <= 3; i++) {
+      run(s, 5);
+      expect(s.rounds).toHaveLength(i - 1);
+      expect(s.press(62)).toBe('good');
+      run(s, 1.1);
+      expect(s.rounds).toHaveLength(i);
+    }
+  });
+  it('listens in a loop, includes early notes, and stays inside when jumping', () => {
+    const s = new Session(bars, { mode: 'listen', parts: [], speed: 1, range: [21, 108], loop: loopBars(bars, 3, 4) });
+    expect(run(s, 4)).toEqual([64, 41, 65]);
+    s.seek(0.2);
+    expect(s.position).toBe(0);
+    run(s, 20);
+    expect(s.rounds.length).toBeGreaterThan(3);
   });
 });
 

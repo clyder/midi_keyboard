@@ -56,6 +56,12 @@
         <button id="restart" type="button">Restart</button>
         <input id="progress" type="range" min="0" step="0.01" value="0" aria-label="Position in the song" />
         <output id="time"></output>
+        <span id="looping">
+          <label><input id="loop" type="checkbox" />Loop bars</label>
+          <input id="loopFrom" type="number" min="1" value="1" aria-label="First bar of the loop" />
+          to
+          <input id="loopTo" type="number" min="1" value="4" aria-label="Last bar of the loop" />
+        </span>
       </div>
     </header>
     <main>
@@ -68,6 +74,7 @@
       </div>
       <dl id="score" hidden>
         <div><dt>Accuracy</dt><dd id="accuracy"></dd></div>
+        <div id="roundBox" hidden><dt>Last round</dt><dd id="round"></dd></div>
         <div><dt>Streak</dt><dd id="streak"></dd></div>
       </dl>
       <p id="notice" role="alert" hidden></p>
