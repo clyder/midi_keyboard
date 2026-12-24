@@ -32,6 +32,10 @@ PDFs and photos of sheet music must be converted to MusicXML first, for example 
 
 Accuracy is correct notes divided by correct, missed and wrong notes. Only the moment a key goes down is scored, not how long it is held. Untick a hand to have the app play it. Notes outside the keyboard size you choose are also played for you.
 
+## Key sensitivity
+
+Move **Key sensitivity** to the right if soft playing is too quiet, or to the left if everything comes out too loud. After each note it shows how hard you pressed and the loudness used, from 1 to 127. It only affects a MIDI keyboard.
+
 ## Pitch wheel and effects
 
 The pitch wheel bends the notes you hold by up to 2 semitones each way. It does not bend notes the app plays.

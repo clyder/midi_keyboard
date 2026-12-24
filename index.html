@@ -15,6 +15,11 @@
         <button id="effectsButton" type="button" aria-expanded="false" aria-controls="effects">Effects</button>
         <span id="loading" role="status"></span>
         <span class="spacer"></span>
+        <label title="Right: soft playing sounds louder. Left: you need to press harder. After each note you see how hard you pressed, and the loudness used (1 to 127).">Key sensitivity
+          <input id="touch" type="range" min="-100" max="100" step="5" list="touchMiddle" />
+          <datalist id="touchMiddle"><option value="0"></option></datalist>
+          <output id="touchValue"></output>
+        </label>
         <label>Volume <input id="volume" type="range" min="0" max="100" /></label>
         <label>Your keyboard
           <select id="size">

@@ -6,6 +6,7 @@ import { ACCEPTED, loadSong } from './loadSong';
 import { PRACTICE_SONGS } from './practiceSongs';
 import { Session, type Mode } from './session';
 import { defaultParts, noteName, type Song } from './song';
+import { applyTouch } from './touch';
 import { Stage, type KeyLight } from './stage';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -14,6 +15,8 @@ const ui = {
   instrument: $<HTMLSelectElement>('instrument'),
   loading: $('loading'),
   volume: $<HTMLInputElement>('volume'),
+  touch: $<HTMLInputElement>('touch'),
+  touchValue: $('touchValue'),
   size: $<HTMLSelectElement>('size'),
   song: $<HTMLSelectElement>('song'),
   open: $<HTMLButtonElement>('open'),
@@ -92,7 +95,18 @@ const keys: KeyHandler = {
 };
 
 const computerKeys = new ComputerKeys(keys, showOctave);
-const midiInput = new MidiInput(keys, showMidiStatus);
+const midiInput = new MidiInput(
+  {
+    ...keys,
+    // Only a real keyboard knows how hard a key was struck.
+    down(midi, velocity) {
+      const heard = applyTouch(velocity, Number(ui.touch.value));
+      ui.touchValue.textContent = `${velocity} → ${heard}`;
+      keys.down(midi, heard);
+    },
+  },
+  showMidiStatus,
+);
 
 const pointers = new Map<number, number | null>();
 const canvas = $<HTMLCanvasElement>('stage');
@@ -388,6 +402,14 @@ ui.volume.addEventListener('input', () => {
   saved.set('volume', ui.volume.value);
   audio.setVolume(Number(ui.volume.value) / 100);
 });
+function showTouch() {
+  const value = Number(ui.touch.value);
+  ui.touchValue.textContent = value === 0 ? 'Normal' : `${value > 0 ? '+' : '−'}${Math.abs(value)}`;
+}
+ui.touch.addEventListener('input', () => {
+  saved.set('touch', ui.touch.value);
+  showTouch();
+});
 ui.size.addEventListener('change', () => {
   saved.set('size', ui.size.value);
   stage.setRange(...range());
@@ -457,6 +479,8 @@ addEventListener('drop', (e) => {
 ui.instrument.value = saved.get('instrument', 'grand');
 if (!ui.instrument.value) ui.instrument.value = 'grand';
 ui.volume.value = saved.get('volume', '80');
+ui.touch.value = saved.get('touch', '0');
+showTouch();
 ui.size.value = saved.get('size', '21-108');
 if (!ui.size.value) ui.size.value = '21-108';
 ui.speedValue.textContent = `${ui.speed.value}%`;
