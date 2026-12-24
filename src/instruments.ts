@@ -1,11 +1,11 @@
-import { CacheStorage, Soundfont, SplendidGrandPiano, type SmplrOptions } from 'smplr';
+import { CacheStorage, Soundfont, SplendidGrandPiano, type NoteHandle, type SmplrOptions } from 'smplr';
 
 type Create = (context: AudioContext, options: SmplrOptions) => Playable;
 
 /** The part of a sampled instrument this app uses. */
 export interface Playable {
   ready: Promise<unknown>;
-  start(note: { note: number; velocity: number; time?: number; duration?: number }): (time?: number) => void;
+  start(note: { note: number; velocity: number; time?: number; duration?: number }): NoteHandle;
   dispose(): void;
 }
 export interface InstrumentChoice {

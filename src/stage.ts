@@ -8,6 +8,8 @@ export interface StageView {
   /** Practised parts in order; the first two get their own colours. */
   parts: number[];
   pressed: Map<number, KeyLight>;
+  /** Pitch bend in semitones. */
+  bend: number;
   label(midi: number): string | undefined;
 }
 
@@ -103,6 +105,15 @@ export class Stage {
     if (view.session) this.drawNotes(view.session, view.parts);
     this.drawPiano(view);
     this.drawFlashes();
+    if (view.bend !== 0) this.drawBend(view.bend);
+  }
+
+  private drawBend(bend: number) {
+    const { ctx } = this;
+    ctx.textAlign = 'left';
+    ctx.font = `600 16px ${FONT}`;
+    ctx.fillStyle = HIT;
+    ctx.fillText(`Pitch ${bend > 0 ? '+' : '−'}${Math.abs(bend).toFixed(1)}`, 28, this.pianoTop - 14);
   }
 
   private drawLanes(session: Session | null) {

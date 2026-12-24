@@ -32,6 +32,14 @@ PDFs and photos of sheet music must be converted to MusicXML first, for example 
 
 Accuracy is correct notes divided by correct, missed and wrong notes. Only the moment a key goes down is scored, not how long it is held. Untick a hand to have the app play it. Notes outside the keyboard size you choose are also played for you.
 
+## Pitch wheel and effects
+
+The pitch wheel bends the notes you hold by up to 2 semitones each way. It does not bend notes the app plays.
+
+**Effects** opens distortion, EQ, delay, echo and reverb, in the order the sound passes through them. Delay repeats a note once. Echo repeats it several times, fading out. They apply to everything you hear and are remembered.
+
+## Tips
+
 Space plays and pauses. Bluetooth headphones and speakers add a delay, so use a cable or the built-in speakers for playing.
 
 ## Development
@@ -41,6 +49,7 @@ Space plays and pauses. Bluetooth headphones and speakers add a delay, so use a 
 - `src/session.ts`: following a song and scoring, with no audio or screen code
 - `src/midiFile.ts`, `src/musicXml.ts`: reading files
 - `src/audio.ts`, `src/instruments.ts`: sound
+- `src/effects.ts`: the effects chain
 - `src/input.ts`: MIDI and computer keyboard input
 - `src/stage.ts`: drawing the falling notes and piano
 - `src/main.ts`: connecting it all to the page

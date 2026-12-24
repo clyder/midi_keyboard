@@ -38,6 +38,15 @@ output { font-variant-numeric: tabular-nums; color: var(--text); }
 #midi[data-state='busy']::before, #midi[data-state='denied']::before { background: #ff6b57; }
 #loading { color: var(--soft); }
 
+#effects { display: grid; gap: 10px; justify-items: start; padding: 4px 0; max-height: max(130px, 26dvh); overflow: auto; }
+#effectList { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(236px, 1fr)); gap: 10px; }
+.effect { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; display: grid; align-content: start; gap: 4px; }
+.effect.on { border-color: var(--brass); }
+.effect label:first-child { color: var(--text); font-weight: 600; cursor: pointer; }
+.effect label + label { display: grid; grid-template-columns: 58px 1fr 58px; }
+.effect input[type='range'] { width: 100%; min-width: 0; }
+.effect output { text-align: right; }
+
 fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; max-height: 84px; overflow: auto; }
 legend { float: left; padding: 0; margin-right: 4px; color: var(--soft); }
 fieldset label { color: var(--text); gap: 5px; cursor: pointer; }

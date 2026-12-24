@@ -2,6 +2,8 @@ export interface KeyHandler {
   down(midi: number, velocity: number): void;
   up(midi: number): void;
   pedal(down: boolean): void;
+  /** The pitch wheel, from -1 (all the way down) to 1. */
+  bend(wheel: number): void;
 }
 
 export type MidiStatus =
@@ -51,6 +53,7 @@ export class MidiInput {
       // Unplugged mid-note: do not leave notes ringing.
       notes.forEach((n) => this.keys.up(n));
       this.keys.pedal(false);
+      this.keys.bend(0);
       this.held.delete(id);
     }
     const busy: string[] = [];
@@ -84,6 +87,10 @@ export class MidiInput {
       this.keys.up(a);
     } else if (kind === 0xb0 && a === 64) {
       this.keys.pedal(b >= 64);
+    } else if (kind === 0xe0) {
+      // 14 bits with 8192 at rest. The top half is one step shorter than the bottom.
+      const value = ((b << 7) | a) - 8192;
+      this.keys.bend(value / (value > 0 ? 8191 : 8192));
     }
   }
 }

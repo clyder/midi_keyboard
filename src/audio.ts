@@ -1,6 +1,17 @@
+import { Effects, type EffectSettings } from './effects';
 import { INSTRUMENTS, type Playable } from './instruments';
 
-type Stop = (time?: number) => void;
+/** One sounding note. */
+interface Voice {
+  stop(): void;
+  bend(semitones: number): void;
+}
+
+/** How far the pitch wheel reaches each way, in semitones. This is the usual MIDI default. */
+export const BEND_RANGE = 2;
+/** Smooths the steps between pitch wheel messages. */
+const BEND_GLIDE = 0.015;
+
 export type LoadStatus = { state: 'loading'; percent: number } | { state: 'ready' } | { state: 'failed' };
 
 export class AudioEngine {
@@ -9,15 +20,17 @@ export class AudioEngine {
   private readonly master = this.context.createGain();
   private instrument: Playable | null = null;
   private request = 0;
-  private readonly held = new Map<number, Stop>();
-  private readonly pedalled = new Map<number, Stop>();
-  private readonly auto = new Set<Stop>();
+  private readonly held = new Map<number, Voice>();
+  private readonly pedalled = new Map<number, Voice>();
+  private readonly auto = new Set<Voice>();
   private pedal = false;
+  private bend = 0;
+  private readonly effects = new Effects(this.context);
 
   constructor() {
     // A gentle limiter, so big chords do not crackle.
     const limiter = new DynamicsCompressorNode(this.context, { threshold: -8, ratio: 12, attack: 0.003, release: 0.15 });
-    this.master.connect(limiter).connect(this.context.destination);
+    this.effects.output.connect(this.master).connect(limiter).connect(this.context.destination);
   }
 
   get running() {
@@ -44,7 +57,7 @@ export class AudioEngine {
     let next: Playable | undefined;
     try {
       next = choice.create(this.context, {
-        destination: this.master,
+        destination: this.effects.input,
         onLoadProgress: (p) => {
           loaded = p.loaded;
           if (request === this.request) {
@@ -72,62 +85,74 @@ export class AudioEngine {
   }
 
   noteOn(midi: number, velocity: number) {
-    this.held.get(midi)?.();
-    this.pedalled.get(midi)?.();
+    this.held.get(midi)?.stop();
+    this.pedalled.get(midi)?.stop();
     this.pedalled.delete(midi);
-    this.held.set(midi, this.start(midi, velocity));
+    const voice = this.start(midi, velocity);
+    if (this.bend !== 0) voice.bend(this.bend);
+    this.held.set(midi, voice);
   }
 
   noteOff(midi: number) {
-    const stop = this.held.get(midi);
-    if (!stop) return;
+    const voice = this.held.get(midi);
+    if (!voice) return;
     this.held.delete(midi);
-    if (this.pedal) this.pedalled.set(midi, stop);
-    else stop();
+    if (this.pedal) this.pedalled.set(midi, voice);
+    else voice.stop();
   }
 
   setPedal(down: boolean) {
     this.pedal = down;
     if (down) return;
-    this.pedalled.forEach((stop) => stop());
+    this.pedalled.forEach((voice) => voice.stop());
     this.pedalled.clear();
+  }
+
+  /** Bends the player's notes, not the song's. From -1 to 1. */
+  setBend(wheel: number) {
+    this.bend = wheel * BEND_RANGE;
+    for (const voices of [this.held, this.pedalled]) voices.forEach((voice) => voice.bend(this.bend));
+  }
+
+  setEffects(settings: EffectSettings) {
+    this.effects.apply(settings);
   }
 
   /** Plays a note of the song, starting after some real seconds. */
   playAuto(midi: number, velocity: number, delay: number, duration: number) {
-    const stop = this.start(midi, velocity, this.context.currentTime + delay, duration);
-    this.auto.add(stop);
-    setTimeout(() => this.auto.delete(stop), (delay + duration + 1) * 1000);
+    const voice = this.start(midi, velocity, this.context.currentTime + delay, duration);
+    this.auto.add(voice);
+    setTimeout(() => this.auto.delete(voice), (delay + duration + 1) * 1000);
   }
 
   stopAuto() {
-    this.auto.forEach((stop) => stop());
+    this.auto.forEach((voice) => voice.stop());
     this.auto.clear();
   }
 
   private stopAll() {
     this.stopAuto();
-    this.held.forEach((stop) => stop());
+    this.held.forEach((voice) => voice.stop());
     this.held.clear();
-    this.pedalled.forEach((stop) => stop());
+    this.pedalled.forEach((voice) => voice.stop());
     this.pedalled.clear();
   }
 
-  private start(note: number, velocity: number, time?: number, duration?: number): Stop {
+  private start(note: number, velocity: number, time?: number, duration?: number): Voice {
     if (!this.instrument) return this.simpleTone(note, velocity, time, duration);
     const handle = this.instrument.start({ note, velocity, time, duration });
-    return () => handle();
+    return { stop: () => handle(), bend: (semitones) => handle.glideTo(semitones, BEND_GLIDE) };
   }
 
   /** A plain built-in tone, used while samples load or when there is no internet. */
-  private simpleTone(midi: number, velocity: number, time = this.context.currentTime, duration?: number): Stop {
+  private simpleTone(midi: number, velocity: number, time = this.context.currentTime, duration?: number): Voice {
     const osc = new OscillatorNode(this.context, { type: 'triangle', frequency: 440 * 2 ** ((midi - 69) / 12) });
     const gain = new GainNode(this.context, { gain: 0 });
     const peak = 0.35 * (velocity / 127) ** 1.5;
     gain.gain.setValueAtTime(0, time);
     gain.gain.linearRampToValueAtTime(peak, time + 0.005);
     gain.gain.setTargetAtTime(0, time + 0.005, 0.7);
-    osc.connect(gain).connect(this.master);
+    osc.connect(gain).connect(this.effects.input);
     osc.start(time);
     osc.stop(time + 5);
     let stopped = false;
@@ -137,9 +162,12 @@ export class AudioEngine {
       osc.stop(at + 0.4);
     };
     if (duration !== undefined) stop(time + duration);
-    return () => {
-      stop();
-      stopped = true;
+    return {
+      stop: () => {
+        stop();
+        stopped = true;
+      },
+      bend: (semitones) => osc.detune.setTargetAtTime(semitones * 100, this.context.currentTime, BEND_GLIDE / 3),
     };
   }
 }

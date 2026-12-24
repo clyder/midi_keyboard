@@ -1,4 +1,5 @@
-import { AudioEngine } from './audio';
+import { AudioEngine, BEND_RANGE } from './audio';
+import { EFFECTS, defaultEffects, readEffects } from './effects';
 import { ComputerKeys, MidiInput, type KeyHandler, type MidiStatus } from './input';
 import { INSTRUMENTS } from './instruments';
 import { ACCEPTED, loadSong } from './loadSong';
@@ -33,6 +34,10 @@ const ui = {
   accuracy: $('accuracy'),
   streak: $('streak'),
   notice: $('notice'),
+  effectsButton: $<HTMLButtonElement>('effectsButton'),
+  effects: $('effects'),
+  effectList: $('effectList'),
+  effectsReset: $<HTMLButtonElement>('effectsReset'),
   results: $<HTMLDialogElement>('results'),
 };
 
@@ -51,6 +56,7 @@ let mode: Mode = 'wait';
 let playing = false;
 let lastTick = 0;
 let midiConnected = false;
+let bend = 0;
 
 // ---------- Playing keys ----------
 
@@ -79,6 +85,10 @@ const keys: KeyHandler = {
     pressed.delete(midi);
   },
   pedal: (down) => audio.setPedal(down),
+  bend(wheel) {
+    bend = wheel * BEND_RANGE;
+    audio.setBend(wheel);
+  },
 };
 
 const computerKeys = new ComputerKeys(keys, showOctave);
@@ -238,7 +248,7 @@ function tick(now: number) {
 function frame(now: number) {
   tick(now);
   if (playing) showProgress();
-  stage.draw({ session, parts, pressed, label: (m) => (midiConnected ? undefined : computerKeys.labelFor(m)) });
+  stage.draw({ session, parts, pressed, bend, label: (m) => (midiConnected ? undefined : computerKeys.labelFor(m)) });
   if (session?.finished && playing) {
     setPlaying(false);
     if (session.accuracy !== null) showResults(session);
@@ -284,6 +294,72 @@ function notify(message: string) {
   clearTimeout(noticeTimer);
   noticeTimer = window.setTimeout(() => (ui.notice.hidden = true), 7000);
 }
+
+// ---------- Effects ----------
+
+let effects = readEffects(saved.get('effects', '{}'));
+
+function applyEffects() {
+  audio.setEffects(effects);
+  saved.set('effects', JSON.stringify(effects));
+  const active = EFFECTS.filter((e) => effects[e.id].on).length;
+  ui.effectsButton.textContent = active ? `Effects (${active} on)` : 'Effects';
+}
+
+function drawEffects() {
+  ui.effectList.replaceChildren(
+    ...EFFECTS.map(({ id, name, params }) => {
+      const setting = effects[id];
+      const box = document.createElement('div');
+      box.className = 'effect';
+      box.classList.toggle('on', setting.on);
+      const toggle = Object.assign(document.createElement('input'), { type: 'checkbox', checked: setting.on });
+      const switchOn = (on: boolean) => {
+        setting.on = toggle.checked = on;
+        box.classList.toggle('on', on);
+      };
+      toggle.addEventListener('change', () => {
+        switchOn(toggle.checked);
+        applyEffects();
+      });
+      const title = document.createElement('label');
+      title.append(toggle, name);
+      box.append(title);
+      for (const p of params) {
+        const value = document.createElement('output');
+        const show = () => (value.textContent = `${setting.values[p.id]}${p.unit}`);
+        const slider = Object.assign(document.createElement('input'), { type: 'range' });
+        Object.assign(slider, { min: String(p.min), max: String(p.max), step: String(p.step) });
+        slider.value = String(setting.values[p.id]);
+        slider.addEventListener('input', () => {
+          setting.values[p.id] = Number(slider.value);
+          // Moving a slider means you want to hear it.
+          switchOn(true);
+          show();
+          applyEffects();
+        });
+        show();
+        const row = document.createElement('label');
+        const text = Object.assign(document.createElement('span'), { textContent: p.name });
+        row.append(text, slider, value);
+        box.append(row);
+      }
+      return box;
+    }),
+  );
+}
+
+ui.effectsButton.addEventListener('click', () => {
+  ui.effects.hidden = !ui.effects.hidden;
+  ui.effectsButton.setAttribute('aria-expanded', String(!ui.effects.hidden));
+});
+ui.effectsReset.addEventListener('click', () => {
+  effects = defaultEffects();
+  drawEffects();
+  applyEffects();
+});
+drawEffects();
+applyEffects();
 
 // ---------- Wiring ----------
 
