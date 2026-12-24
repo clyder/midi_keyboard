@@ -43,7 +43,7 @@ output { font-variant-numeric: tabular-nums; color: var(--text); }
 #loading:empty { display: none; }
 
 #effects { display: grid; gap: 10px; justify-items: start; padding: 4px 0; max-height: max(130px, 26dvh); overflow: auto; }
-#effectList { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(236px, 1fr)); gap: 10px; }
+#effectList { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 10px; }
 .effect { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; display: grid; align-content: start; gap: 4px; }
 .effect.on { border-color: var(--brass); }
 .effect label:first-child { color: var(--text); font-weight: 600; cursor: pointer; }

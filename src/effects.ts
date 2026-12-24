@@ -12,7 +12,7 @@ export interface EffectInfo {
   name: string;
   params: EffectParam[];
 }
-export type EffectId = 'distortion' | 'eq' | 'delay' | 'echo' | 'reverb';
+export type EffectId = 'vibrato' | 'distortion' | 'eq' | 'delay' | 'echo' | 'reverb';
 export type EffectSettings = Record<EffectId, { on: boolean; values: Record<string, number> }>;
 
 const percent = (id: string, name: string, initial: number, max = 100): EffectParam => ({
@@ -25,8 +25,16 @@ const millis = (min: number, max: number, initial: number): EffectParam => ({
   id: 'time', name: 'Time', min, max, step: 10, initial, unit: ' ms',
 });
 
-/** In the order the sound passes through them. */
+/** In the order the sound passes through them. Vibrato is made by bending the notes themselves. */
 export const EFFECTS: EffectInfo[] = [
+  {
+    id: 'vibrato',
+    name: 'Vibrato',
+    params: [
+      { id: 'speed', name: 'Speed', min: 2, max: 9, step: 0.5, initial: 5.5, unit: ' Hz' },
+      percent('depth', 'Depth', 40),
+    ],
+  },
   { id: 'distortion', name: 'Distortion', params: [percent('drive', 'Drive', 35), percent('tone', 'Tone', 60)] },
   { id: 'eq', name: 'EQ', params: [decibels('bass', 'Bass'), decibels('mid', 'Mid'), decibels('treble', 'Treble')] },
   { id: 'delay', name: 'Delay', params: [millis(40, 1000, 250), percent('mix', 'Level', 45)] },

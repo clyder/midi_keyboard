@@ -10,6 +10,12 @@ export interface StageView {
   pressed: Map<number, KeyLight>;
   /** Pitch bend in semitones. */
   bend: number;
+  /** Where the vibrato is at this moment, in semitones. */
+  vibrato: number;
+  /** 0 to 1 */
+  vibratoDepth: number;
+  /** How hard the distortion is driven, 0 to 1. */
+  distortion: number;
   label(midi: number): string | undefined;
 }
 
@@ -25,6 +31,10 @@ const WRONG = '#ff6b57';
 const LIGHTS: Record<KeyLight, string> = { free: '#c9b8f0', right: '#8fe0a6', wrong: WRONG };
 /** How long a wave of light takes to climb its lane, in milliseconds. */
 const WAVE_TIME = 1100;
+/** Light is made of slices this many milliseconds long. */
+const SLICE = 16;
+/** Vibrato is a small pitch change, so it is drawn larger than life. */
+const VIBRATO_ZOOM = 2.2;
 const FONT = 'Bahnschrift, "DIN Alternate", system-ui, sans-serif';
 
 /** Mixes a #rrggbb colour with white (amount above 0) or black (below 0). */
@@ -41,11 +51,28 @@ function shade(hex: string, amount: number): string {
 const fade = (hex: string, alpha: number) =>
   hex + Math.round(255 * Math.min(1, Math.max(0, alpha))).toString(16).padStart(2, '0');
 
+/** A repeatable random number from -1 to 1. */
+function noise(seed: number): number {
+  const x = Math.sin(seed * 127.1) * 43758.5453;
+  return (x - Math.floor(x)) * 2 - 1;
+}
+
+/** Light from one key press. It streams off the key from start to end. */
 interface Wave {
   midi: number;
   colour: string;
   strength: number;
-  at: number;
+  start: number;
+  end: number;
+  /** The song's own notes are not bent by the player's wheels. */
+  bends: boolean;
+}
+
+/** What the sound was like while one slice of light left the keys. */
+interface Slice {
+  /** Pitch change in semitones, as drawn. */
+  pitch: number;
+  distortion: number;
 }
 
 interface KeyBox {
@@ -65,6 +92,9 @@ export class Stage {
   private low = 21;
   private high = 108;
   private waves: Wave[] = [];
+  /** Recent slices of light, by slice number. */
+  private readonly slices = new Map<number, Slice>();
+  private lastSlice = 0;
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   private flashes: { midi: number; text: string; colour: string; at: number }[] = [];
 
@@ -85,19 +115,35 @@ export class Stage {
     this.flashes.push({ midi, text, colour: good ? HIT : WRONG, at: performance.now() });
   }
 
-  /** Sends light up a key's lane. Strength is 0 to 1. */
+  /** Streams light up a key's lane until the key is released. Strength is 0 to 1. */
   wave(midi: number, light: KeyLight, strength: number) {
-    this.addWave(midi, LIGHTS[light], strength);
+    this.release(midi);
+    this.addWave({ midi, colour: LIGHTS[light], strength, start: performance.now(), end: Infinity, bends: true });
   }
 
-  /** The same for a note the app plays, in the colour of its part. */
+  release(midi: number) {
+    for (const w of this.waves) {
+      // Even a quick tap sends out a visible pulse.
+      if (w.midi === midi && w.end === Infinity) w.end = Math.max(performance.now(), w.start + 150);
+    }
+  }
+
+  /** A short pulse for a note the app plays, in the colour of its part. */
   waveForNote(note: SessionNote, session: Session, parts: number[]) {
-    this.addWave(note.midi, this.colours(note, session, parts).white, (note.velocity / 127) * 0.7);
+    const start = performance.now();
+    this.addWave({
+      midi: note.midi,
+      colour: this.colours(note, session, parts).white,
+      strength: (note.velocity / 127) * 0.7,
+      start,
+      end: start + 200,
+      bends: false,
+    });
   }
 
-  private addWave(midi: number, colour: string, strength: number) {
+  private addWave(wave: Wave) {
     if (this.calm.matches) return;
-    this.waves.push({ midi, colour, strength, at: performance.now() });
+    this.waves.push(wave);
     if (this.waves.length > 80) this.waves.shift();
   }
 
@@ -145,19 +191,24 @@ export class Stage {
     ctx.clearRect(0, 0, this.width, this.height);
     this.drawBackdrop();
     this.drawLanes(view.session);
-    this.drawLight(view.pressed);
+    this.recordSlice(view);
+    if (this.calm.matches) this.drawSteadyLight(view.pressed);
+    else this.drawWaves();
     if (view.session) this.drawNotes(view.session, view.parts);
     this.drawPiano(view);
     this.drawFlashes();
-    if (view.bend !== 0) this.drawBend(view.bend);
+    this.drawWheels(view.bend, view.vibratoDepth);
   }
 
-  private drawBend(bend: number) {
+  private drawWheels(bend: number, vibratoDepth: number) {
     const { ctx } = this;
+    const words = [];
+    if (bend !== 0) words.push(`Pitch ${bend > 0 ? '+' : '−'}${Math.abs(bend).toFixed(1)}`);
+    if (vibratoDepth > 0) words.push(`Vibrato ${Math.round(vibratoDepth * 100)}%`);
     ctx.textAlign = 'left';
     ctx.font = `600 16px ${FONT}`;
     ctx.fillStyle = HIT;
-    ctx.fillText(`Pitch ${bend > 0 ? '+' : '−'}${Math.abs(bend).toFixed(1)}`, 28, this.pianoTop - 14);
+    ctx.fillText(words.join('   '), 28, this.pianoTop - 14);
   }
 
   private vertical(top: number, bottom: number, ...stops: [number, string][]) {
@@ -172,15 +223,23 @@ export class Stage {
     ctx.fillRect(0, 0, this.width, this.pianoTop);
   }
 
-  /** Light rising from the keys, each in its own lane. */
-  private drawLight(pressed: Map<number, KeyLight>) {
-    const { ctx } = this;
-    const now = performance.now();
-    const floor = this.pianoTop;
-    this.waves = this.waves.filter((w) => now - w.at < WAVE_TIME);
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    // A held key keeps glowing.
+  /** Notes how the sound is right now, for the light leaving the keys at this moment. */
+  private recordSlice({ bend, vibrato, distortion }: StageView) {
+    const slice = Math.floor(performance.now() / SLICE);
+    const now: Slice = { pitch: bend + vibrato * VIBRATO_ZOOM, distortion };
+    // Fill in any slices missed by a slow frame.
+    for (let i = Math.max(this.lastSlice + 1, slice - 80); i < slice; i++) this.slices.set(i, now);
+    this.slices.set(slice, now);
+    this.lastSlice = slice;
+    for (const old of this.slices.keys()) {
+      if (old > slice - WAVE_TIME / SLICE - 5) break;
+      this.slices.delete(old);
+    }
+  }
+
+  /** For people who asked for less animation: a held key simply glows. */
+  private drawSteadyLight(pressed: Map<number, KeyLight>) {
+    const { ctx, pianoTop: floor } = this;
     for (const [midi, light] of pressed) {
       const key = this.byMidi.get(midi);
       if (!key) continue;
@@ -188,27 +247,104 @@ export class Stage {
       ctx.fillStyle = this.vertical(floor - height, floor, [0, fade(LIGHTS[light], 0)], [1, fade(LIGHTS[light], 0.5)]);
       ctx.fillRect(key.x, floor - height, key.width, height);
     }
-    for (const wave of this.waves) {
-      const key = this.byMidi.get(wave.midi);
-      if (!key) continue;
-      const age = (now - wave.at) / WAVE_TIME;
-      // Quick off the key, then slowing as it climbs and fades.
-      const crest = floor - floor * (1 - (1 - age) ** 2);
-      const tail = Math.min(floor, crest + floor * 0.4);
-      const tip = crest - 26;
-      const alpha = (0.35 + 0.65 * wave.strength) * (1 - age) ** 1.3;
-      const at = 26 / (tail - tip);
-      const light = (power: number) =>
-        this.vertical(tip, tail, [0, fade(wave.colour, 0)], [at, fade(wave.colour, power)], [1, fade(wave.colour, 0)]);
-      ctx.fillStyle = light(alpha * 0.8);
-      ctx.fillRect(key.x, tip, key.width, tail - tip);
-      // Some light spills out beside the lane, softer further out.
-      ctx.fillStyle = light(alpha * 0.045);
-      for (let spill = 3; spill <= 15; spill += 3) {
-        ctx.fillRect(key.x - spill, tip, key.width + spill * 2, tail - tip);
-      }
-    }
+  }
+
+  private drawWaves() {
+    const { ctx } = this;
+    const now = performance.now();
+    this.waves = this.waves.filter((w) => now - w.end < WAVE_TIME);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, this.width, this.pianoTop);
+    ctx.clip();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const wave of this.waves) this.drawWave(wave, now);
     ctx.restore();
+  }
+
+  /**
+   * Draws the light as a ribbon. Each slice keeps the sideways shift it had when it left the key,
+   * so a bend or vibrato climbs the ribbon while the light above it stays as it was.
+   */
+  private drawWave(wave: Wave, now: number) {
+    const key = this.byMidi.get(wave.midi);
+    if (!key) return;
+    const { ctx, pianoTop: floor } = this;
+    // One semitone of bend shifts the light by one semitone on the keyboard.
+    const semitone = this.width / this.keys.length;
+    const middle = key.x + key.width / 2;
+    // Quick off the key, then slowing as it climbs.
+    const heightAt = (age: number) => floor * (1 - age) ** 2;
+
+    const newest = Math.min(now, wave.end);
+    const oldest = Math.max(wave.start, now - WAVE_TIME);
+    const points: { x: number; y: number; left: number; right: number }[] = [];
+    const add = (time: number) => {
+      const slice = Math.floor(time / SLICE);
+      const { pitch, distortion } = this.slices.get(slice) ?? { pitch: 0, distortion: 0 };
+      const age = Math.max(0, (now - time) / WAVE_TIME);
+      // The light stays joined to its key and swings out just above it.
+      const swing = Math.min(1, (now - time) / 90);
+      const rough = distortion * (4 + key.width * 0.3) * swing;
+      points.push({
+        x: middle + (wave.bends ? pitch * semitone * swing : 0) + noise(slice) * rough * 0.7,
+        y: heightAt(age),
+        left: noise(slice + 0.3) * rough,
+        right: noise(slice + 0.6) * rough,
+      });
+    };
+    add(newest);
+    for (let i = Math.floor(newest / SLICE); i * SLICE > oldest; i--) add(i * SLICE);
+    add(oldest);
+
+    const crest = points[points.length - 1].y;
+    const tail = points[0].y;
+    const tip = crest - 26;
+    points.push({ ...points[points.length - 1], y: tip });
+
+    const powerAt = (y: number) => {
+      const age = 1 - Math.sqrt(Math.max(0, y) / floor);
+      const left = now - age * WAVE_TIME;
+      const attack = 0.42 + 0.58 * Math.exp(-Math.max(0, left - wave.start) / 130);
+      const ending = Math.min(1, Math.max(0, (wave.end - left) / 80));
+      return (0.35 + 0.65 * wave.strength) * (1 - age) ** 1.3 * attack * ending;
+    };
+    const light = (colour: string, power: number) => {
+      const gradient = ctx.createLinearGradient(0, tip, 0, tail);
+      gradient.addColorStop(0, fade(colour, 0));
+      for (let i = 0; i <= 10; i++) {
+        const y = crest + ((tail - crest) * i) / 10;
+        gradient.addColorStop(Math.min(1, (y - tip) / (tail - tip)), fade(colour, powerAt(y) * power));
+      }
+      return gradient;
+    };
+    const jagged = points.some((p) => p.left !== 0);
+    /** Runs a line through the points: rounded for clean sound, sharp for distorted. */
+    const trace = (line: { x: number; y: number }[]) => {
+      ctx.lineTo(line[0].x, line[0].y);
+      for (let i = 1; i < line.length - 1; i++) {
+        const [p, next] = [line[i], line[i + 1]];
+        if (jagged) ctx.lineTo(p.x, p.y);
+        else ctx.quadraticCurveTo(p.x, p.y, (p.x + next.x) / 2, (p.y + next.y) / 2);
+      }
+      const last = line[line.length - 1];
+      ctx.lineTo(last.x, last.y);
+    };
+    const ribbon = (half: number) => {
+      ctx.beginPath();
+      trace(points.map((p) => ({ x: p.x - half + p.left, y: p.y })));
+      trace(points.map((p) => ({ x: p.x + half + p.right, y: p.y })).reverse());
+      ctx.fill();
+    };
+
+    const half = key.width / 2;
+    ctx.fillStyle = light(wave.colour, 0.06);
+    for (const spill of [3, 7, 12, 18, 26]) ribbon(half + spill);
+    ctx.fillStyle = light(wave.colour, 0.7);
+    ribbon(half);
+    // A brighter heart makes it look like light, not paint.
+    ctx.fillStyle = light('#ffffff', 0.05);
+    for (const part of [0.9, 0.78, 0.66, 0.54, 0.42, 0.3, 0.18]) ribbon(half * part);
   }
 
   private drawLanes(session: Session | null) {

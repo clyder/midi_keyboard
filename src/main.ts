@@ -92,12 +92,14 @@ const keys: KeyHandler = {
   up(midi) {
     audio.noteOff(midi);
     pressed.delete(midi);
+    stage.release(midi);
   },
   pedal: (down) => audio.setPedal(down),
   bend(wheel) {
     bend = wheel * BEND_RANGE;
     audio.setBend(wheel);
   },
+  modulation: (wheel) => audio.setModulation(wheel),
 };
 
 const computerKeys = new ComputerKeys(keys, showOctave);
@@ -292,7 +294,17 @@ function tick(now: number) {
 function frame(now: number) {
   tick(now);
   if (playing) showProgress();
-  stage.draw({ session, parts, pressed, bend, label: (m) => (midiConnected ? undefined : computerKeys.labelFor(m)) });
+  const { distortion } = effects;
+  stage.draw({
+    session,
+    parts,
+    pressed,
+    bend,
+    vibrato: audio.vibrato,
+    vibratoDepth: audio.vibratoDepth,
+    distortion: distortion.on ? distortion.values.drive / 100 : 0,
+    label: (m) => (midiConnected ? undefined : computerKeys.labelFor(m)),
+  });
   if (session?.finished && playing) {
     setPlaying(false);
     if (session.accuracy !== null) showResults(session);

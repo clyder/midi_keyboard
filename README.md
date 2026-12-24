@@ -42,9 +42,9 @@ Move **Key sensitivity** to the right if soft playing is too quiet, or to the le
 
 ## Pitch wheel and effects
 
-The pitch wheel bends the notes you hold by up to 2 semitones each way. It does not bend notes the app plays.
+The pitch wheel bends the notes you hold by up to 2 semitones each way. The modulation wheel adds vibrato. Neither changes notes the app plays. The light above a key shows both: a bend or vibrato leaves the key and travels upwards, while the light above it keeps its shape. Distortion makes the light jagged.
 
-**Effects** opens distortion, EQ, delay, echo and reverb, in the order the sound passes through them. Delay repeats a note once. Echo repeats it several times, fading out. They apply to everything you hear and are remembered.
+**Effects** opens distortion, EQ, delay, echo and reverb, in the order the sound passes through them, plus a steady vibrato for keyboards without a modulation wheel. Delay repeats a note once. Echo repeats it several times, fading out. They apply to everything you hear and are remembered.
 
 ## Tips
 

@@ -9,6 +9,8 @@ interface Voice {
 
 /** How far the pitch wheel reaches each way, in semitones. This is the usual MIDI default. */
 export const BEND_RANGE = 2;
+/** The deepest vibrato, in semitones each way. */
+export const VIBRATO_RANGE = 0.5;
 /** Smooths the steps between pitch wheel messages. */
 const BEND_GLIDE = 0.015;
 
@@ -25,6 +27,13 @@ export class AudioEngine {
   private readonly auto = new Set<Voice>();
   private pedal = false;
   private bend = 0;
+  /** The modulation wheel, 0 to 1. */
+  private wheel = 0;
+  private steadyVibrato = 0;
+  private vibratoSpeed = 5.5;
+  private vibratoPhase = 0;
+  private vibratoAt = 0;
+  private vibratoTimer = 0;
   private readonly effects = new Effects(this.context);
 
   constructor() {
@@ -89,7 +98,8 @@ export class AudioEngine {
     this.pedalled.get(midi)?.stop();
     this.pedalled.delete(midi);
     const voice = this.start(midi, velocity);
-    if (this.bend !== 0) voice.bend(this.bend);
+    const pitch = this.bend + this.vibrato;
+    if (pitch !== 0) voice.bend(pitch);
     this.held.set(midi, voice);
   }
 
@@ -111,10 +121,53 @@ export class AudioEngine {
   /** Bends the player's notes, not the song's. From -1 to 1. */
   setBend(wheel: number) {
     this.bend = wheel * BEND_RANGE;
-    for (const voices of [this.held, this.pedalled]) voices.forEach((voice) => voice.bend(this.bend));
+    this.bendVoices();
+  }
+
+  /** Adds vibrato to the player's notes. From 0 to 1. */
+  setModulation(wheel: number) {
+    this.wheel = wheel;
+    this.runVibrato();
+  }
+
+  /** How deep the vibrato is, 0 to 1. */
+  get vibratoDepth() {
+    return Math.max(this.wheel, this.steadyVibrato);
+  }
+
+  /** Where the vibrato is right now, in semitones. */
+  get vibrato() {
+    if (this.vibratoDepth === 0) return 0;
+    const now = this.context.currentTime;
+    this.vibratoPhase += (now - this.vibratoAt) * this.vibratoSpeed * 2 * Math.PI;
+    this.vibratoAt = now;
+    return Math.sin(this.vibratoPhase) * this.vibratoDepth * VIBRATO_RANGE;
+  }
+
+  private runVibrato() {
+    const on = this.vibratoDepth > 0;
+    if (on === this.vibratoTimer > 0) return;
+    if (on) {
+      this.vibratoPhase = 0;
+      this.vibratoAt = this.context.currentTime;
+      this.vibratoTimer = window.setInterval(() => this.bendVoices(), 12);
+    } else {
+      clearInterval(this.vibratoTimer);
+      this.vibratoTimer = 0;
+      this.bendVoices();
+    }
+  }
+
+  private bendVoices() {
+    const pitch = this.bend + this.vibrato;
+    for (const voices of [this.held, this.pedalled]) voices.forEach((voice) => voice.bend(pitch));
   }
 
   setEffects(settings: EffectSettings) {
+    const { on, values } = settings.vibrato;
+    this.steadyVibrato = on ? values.depth / 100 : 0;
+    this.vibratoSpeed = values.speed;
+    this.runVibrato();
     this.effects.apply(settings);
   }
 
