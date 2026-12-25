@@ -74,6 +74,18 @@ dt { color: var(--soft); font-size: 13px; }
 dd { margin: 0; font-size: 24px; font-variant-numeric: tabular-nums; }
 #notice { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); margin: 0; max-width: min(620px, 90%); padding: 10px 16px; border-radius: 8px; background: #f4f1ea; color: #10231f; }
 
+/* Your own sounds */
+#sounds form { flex-direction: column; gap: 12px; width: min(460px, 80vw); }
+#sounds h2 { color: var(--text); }
+#sounds label { flex-wrap: nowrap; }
+#sounds p { margin: 0; color: var(--soft); }
+#sounds p:empty { display: none; }
+#sounds #soundsProblem { color: #ff9a8b; }
+#sounds input[type='text'] { font: inherit; flex: 1; min-width: 0; min-height: 34px; padding: 4px 10px; color: var(--text); background: var(--stage); border: 1px solid var(--line); border-radius: 6px; }
+#soundsList { max-height: 40dvh; overflow: auto; display: grid; gap: 6px; }
+#soundsList label { justify-content: space-between; color: var(--text); }
+#soundsList span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--bar); color: var(--text); padding: 26px 30px; min-width: 320px; max-width: 92vw; }
 dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 dialog h2 { margin: 0; font-size: 18px; font-weight: 400; color: var(--soft); }
