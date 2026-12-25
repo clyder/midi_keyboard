@@ -159,7 +159,8 @@ export class Stage {
   }
 
   private get pianoHeight() {
-    return Math.min(200, Math.max(90, this.height * 0.27));
+    // On a phone held sideways the keys get half the height, so fingers can hit them.
+    return Math.min(200, Math.max(Math.min(150, this.height * 0.5), this.height * 0.27));
   }
   private get pianoTop() {
     return this.height - this.pianoHeight;
@@ -187,6 +188,8 @@ export class Stage {
   }
 
   draw(view: StageView) {
+    // On a small phone the open settings can cover the whole stage.
+    if (this.pianoTop <= 0) return;
     const { ctx } = this;
     ctx.clearRect(0, 0, this.width, this.height);
     this.drawBackdrop();

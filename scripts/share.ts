@@ -1,12 +1,14 @@
 // Packs the app and all its sounds into one HTML file. It opens with a double-click and needs no internet,
 // server or Node.js. Run it with "npm run share".
+// "npm run phone" makes a small file without the sounds, which it downloads when it is opened on the phone.
 import { mkdirSync, readFileSync, writeFileSync, existsSync, statSync } from 'node:fs';
 import { strToU8, zipSync } from 'fflate';
 import { LAYERS } from 'smplr';
 import { build, type Rolldown } from 'vite';
 import { INSTRUMENTS, OFFLINE_KIT } from '../src/instruments.ts';
 
-const OUTPUT = 'share/MIDI Keyboard';
+const PHONE = process.argv.includes('--phone');
+const OUTPUT = PHONE ? 'share/MIDI Keyboard phone' : 'share/MIDI Keyboard';
 const KEPT = 'node_modules/.cache/sounds';
 const PIANO = 'https://smpldsnds.github.io/sfzinstruments-splendid-grand-piano/samples';
 
@@ -61,7 +63,7 @@ const credits = `<p id="credits">Sounds: Fluid R3 GM by Frank Wen (<a href="http
   converted by <a href="https://github.com/gleitz/midi-js-soundfonts">midi-js-soundfonts</a>.
   Grand piano: public domain samples by Akai.</p>`;
 
-const sounds = await packSounds();
+const sounds = PHONE ? [] : await packSounds();
 const result = (await build({ logLevel: 'warn', build: { write: false } })) as Rolldown.RolldownOutput;
 const files = new Map(result.output.map((f) => [f.fileName, String(f.type === 'chunk' ? f.code : f.source)]));
 const used = new Set(['index.html']);
@@ -78,11 +80,13 @@ const html = files
   .replace(/<link rel="stylesheet"[^>]*href="([^"]+)"[^>]*>/, (_, path) => `<style>${take(path)}</style>`)
   .replace(/<script type="module"[^>]*src="([^"]+)"[^>]*><\/script>/, (_, path) =>
     `<script type="module">${take(path).replace(/<\/script/gi, '<\\/script')}</script>`)
-  .replace(/<p id="octave"><\/p>/, (found) => `${found}\n${credits}`)
+  .replace(/<p id="octave"><\/p>/, (found) => (PHONE ? found : `${found}\n${credits}`))
   .replace('</body>', () => `${sounds.join('\n')}\n<!--\n${licences}\n-->\n</body>`);
-if (used.size !== files.size || used.size !== 3 || !html.includes(credits)) throw new Error('The page was not packed completely');
+if (used.size !== files.size || used.size !== 3 || html.includes(credits) === PHONE) throw new Error('The page was not packed completely');
 
 mkdirSync('share', { recursive: true });
 writeFileSync(`${OUTPUT}.html`, html);
-writeFileSync(`${OUTPUT}.zip`, zipSync({ 'MIDI Keyboard.html': strToU8(html) }));
-for (const type of ['html', 'zip']) console.log(`${OUTPUT}.${type}: ${Math.round(statSync(`${OUTPUT}.${type}`).size / 1e6)} MB`);
+if (!PHONE) writeFileSync(`${OUTPUT}.zip`, zipSync({ 'MIDI Keyboard.html': strToU8(html) }));
+for (const type of PHONE ? ['html'] : ['html', 'zip']) {
+  console.log(`${OUTPUT}.${type}: ${(statSync(`${OUTPUT}.${type}`).size / 1e6).toFixed(1)} MB`);
+}

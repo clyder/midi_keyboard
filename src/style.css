@@ -14,6 +14,7 @@
 [hidden] { display: none !important; }
 body { margin: 0; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
 header { position: relative; z-index: 1; background: linear-gradient(#1a332d, var(--bar)); box-shadow: 0 3px 14px rgb(0 0 0 / 0.4); padding: 10px 14px; display: grid; gap: 10px; }
+#more { display: none; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
 .spacer { flex: 1; }
 label { color: var(--soft); display: inline-flex; align-items: center; gap: 8px; }
@@ -63,7 +64,7 @@ input[type='number'] { font: inherit; width: 62px; min-height: 34px; padding: 4p
 
 main { position: relative; flex: 1; min-height: 0; }
 main.dropping { outline: 3px dashed var(--brass); outline-offset: -10px; }
-#stage { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+#stage { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 #welcome { position: absolute; left: 0; right: 0; top: 14%; padding: 0 20px; text-align: center; pointer-events: none; color: var(--soft); }
 #welcome h1 { font-size: 40px; font-weight: 600; margin: 0 0 8px; color: var(--text); }
 #welcome p { margin: 4px 0; }
@@ -83,3 +84,39 @@ dialog dl div { display: flex; justify-content: space-between; padding: 4px 0; }
 dialog dt { font-size: 15px; }
 dialog dd { font-size: 16px; }
 dialog form { display: flex; gap: 10px; }
+
+/* Phones, upright or sideways. Keep the query the same as SMALL in main.ts. */
+@media (max-width: 640px), (max-height: 500px) {
+  /* Closed, only the button and the transport show, so the keys get the space. */
+  header { display: flex; align-items: center; padding: 6px 10px; gap: 10px; }
+  #more { display: block; flex: none; }
+  button, select, input[type='number'] { min-height: 40px; }
+  header:not(.open) > :not(#more, #transport) { display: none; }
+  header:not(.open) #looping { display: none; }
+  #transport { flex: 1; min-width: 0; gap: 10px; }
+  #progress { min-width: 0; }
+  button.main { min-width: 72px; }
+
+  header.open { display: grid; justify-items: start; max-height: 100dvh; overflow: auto; }
+  header.open .row, header.open #effects { width: 100%; }
+  header.open .row { min-width: 0; }
+  header.open #transport { flex-wrap: wrap; }
+  header.open #progress { min-width: 120px; }
+  header.open #effects { max-height: none; }
+  .spacer { display: none; }
+  label { flex-wrap: wrap; }
+  select { max-width: min(260px, 60vw); }
+  fieldset { max-height: none; }
+
+  header.open ~ main :is(#welcome, #score) { display: none; }
+  #welcome { top: 8%; }
+  #welcome h1 { font-size: 26px; }
+  #score { top: 8px; right: 8px; gap: 14px; padding: 4px 10px; }
+  #score dt { font-size: 12px; }
+  #score dd { font-size: 18px; line-height: 1.2; }
+  #loading { top: 8px; left: 8px; max-width: 50%; font-size: 13px; }
+}
+/* With a song open there is not room for the long name beside the transport. */
+@media (max-width: 640px) {
+  header:not(.open):has(#transport:not([hidden])) #restart { display: none; }
+}

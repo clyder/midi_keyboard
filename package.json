@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "share": "tsc --noEmit && node scripts/share.ts",
+    "phone": "tsc --noEmit && node scripts/share.ts --phone",
     "test": "vitest run"
   },
   "dependencies": {

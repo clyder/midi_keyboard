@@ -8,7 +8,8 @@
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <header>
+    <header id="header">
+      <button id="more" type="button" aria-expanded="false" aria-controls="header">Songs and settings</button>
       <div class="row">
         <button id="midi" type="button"></button>
         <label>Instrument <select id="instrument"></select></label>
@@ -67,8 +68,8 @@
       <canvas id="stage" aria-label="Piano keyboard with falling notes"></canvas>
       <div id="welcome">
         <h1>Play something</h1>
-        <p>Use your MIDI keyboard, the mouse, or the letters shown on the keys.</p>
-        <p>To learn a song, choose one above or drop a MIDI, MusicXML or MuseScore file here.</p>
+        <p id="howToPlay">Use your MIDI keyboard, the mouse, or the letters shown on the keys.</p>
+        <p id="howToLearn">To learn a song, choose one above or drop a MIDI, MusicXML or MuseScore file here.</p>
         <p id="octave"></p>
       </div>
       <dl id="score" hidden>

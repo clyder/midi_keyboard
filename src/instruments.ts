@@ -29,8 +29,9 @@ const packed = {
   },
 };
 
-// Browsers only offer the cache on localhost and https.
-const storage = OFFLINE ? packed : 'caches' in globalThis ? CacheStorage() : undefined;
+// Browsers only offer the cache on localhost and https, and may refuse it to a page opened from a file.
+const cached = 'caches' in globalThis && globalThis.location?.protocol.startsWith('http');
+const storage = OFFLINE ? packed : cached ? CacheStorage() : undefined;
 const shared = storage ? { storage } : {};
 const kit = OFFLINE ? { kit: OFFLINE_KIT } : {};
 

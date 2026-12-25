@@ -9,8 +9,15 @@ import { defaultParts, noteName, type Song } from './song';
 import { applyTouch } from './touch';
 import { Stage, type KeyLight } from './stage';
 
+/** A phone, upright or sideways. Keep it the same as the query in style.css. */
+const SMALL = matchMedia('(max-width: 640px), (max-height: 500px)');
+const TOUCH = matchMedia('(pointer: coarse)').matches;
+const ANDROID = /Android/.test(navigator.userAgent);
+
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const ui = {
+  header: $('header'),
+  more: $<HTMLButtonElement>('more'),
   midi: $<HTMLButtonElement>('midi'),
   instrument: $<HTMLSelectElement>('instrument'),
   loading: $('loading'),
@@ -49,9 +56,22 @@ const ui = {
   results: $<HTMLDialogElement>('results'),
 };
 
+// Some browsers refuse storage to a page opened from a file. The app then forgets, but still works.
 const saved = {
-  get: (key: string, fallback: string) => localStorage.getItem(`midi_keyboard.${key}`) ?? fallback,
-  set: (key: string, value: string) => localStorage.setItem(`midi_keyboard.${key}`, value),
+  get(key: string, fallback: string) {
+    try {
+      return localStorage.getItem(`midi_keyboard.${key}`) ?? fallback;
+    } catch {
+      return fallback;
+    }
+  },
+  set(key: string, value: string) {
+    try {
+      localStorage.setItem(`midi_keyboard.${key}`, value);
+    } catch {
+      // Nothing to do: the setting still applies until the page is closed.
+    }
+  },
 };
 
 const audio = new AudioEngine();
@@ -151,13 +171,36 @@ function showMidiStatus(status: MidiStatus) {
   midiConnected = status.state === 'connected';
   ui.midi.disabled = status.state === 'unsupported';
   ui.midi.textContent = {
-    unsupported: 'This browser has no MIDI support. Use Chrome or Edge.',
+    unsupported: isSecureContext
+      ? 'This browser has no MIDI support. Use Chrome or Edge.'
+      : 'The browser does not allow MIDI when the app is opened this way.',
     off: 'Connect MIDI keyboard',
     denied: 'MIDI was blocked. Allow it in the site settings, then click here',
-    none: 'No MIDI keyboard found. Plug one in',
+    none: ANDROID
+      ? 'No MIDI keyboard found. Use a USB cable, or connect Bluetooth in the MIDI BLE Connect app first'
+      : 'No MIDI keyboard found. Plug one in',
     connected: status.state === 'connected' ? status.names.join(', ') : '',
     busy: status.state === 'busy' ? `${status.names.join(', ')} is in use by another program` : '',
   }[status.state];
+  void keepAwake();
+}
+
+/** With a MIDI keyboard nobody touches the screen, so a phone would switch it off mid-song. */
+let wakeLock: Promise<WakeLockSentinel | undefined> | null = null;
+async function keepAwake() {
+  if (document.hidden) return;
+  if ((playing || midiConnected) && 'wakeLock' in navigator) {
+    wakeLock ??= navigator.wakeLock.request('screen').then(
+      (lock) => {
+        // The browser takes the lock back whenever the page is hidden.
+        lock.addEventListener('release', () => (wakeLock = null));
+        return lock;
+      },
+      () => void (wakeLock = null),
+    );
+  } else {
+    await (await wakeLock)?.release();
+  }
 }
 
 // ---------- Songs ----------
@@ -180,6 +223,7 @@ function chooseSong(index: number | null) {
   if (!song) {
     session = null;
     ui.score.hidden = true;
+    openSettings(ui.header.classList.contains('open'));
     return;
   }
   parts = defaultParts(song);
@@ -269,6 +313,15 @@ function setPlaying(on: boolean) {
     audio.stopAuto();
   }
   ui.play.textContent = playing ? 'Pause' : 'Play';
+  if (playing) openSettings(false);
+  void keepAwake();
+}
+
+/** Only phones hide the settings; elsewhere they always show. */
+function openSettings(open: boolean) {
+  ui.header.classList.toggle('open', open);
+  ui.more.setAttribute('aria-expanded', String(open));
+  ui.more.textContent = open ? 'Done' : session ? 'Settings' : 'Songs and settings';
 }
 
 function seek(time: number) {
@@ -303,7 +356,7 @@ function frame(now: number) {
     vibrato: audio.vibrato,
     vibratoDepth: audio.vibratoDepth,
     distortion: distortion.on ? distortion.values.drive / 100 : 0,
-    label: (m) => (midiConnected ? undefined : computerKeys.labelFor(m)),
+    label: (m) => (midiConnected || TOUCH ? undefined : computerKeys.labelFor(m)),
   });
   if (session?.finished && playing) {
     setPlaying(false);
@@ -460,12 +513,14 @@ ui.size.addEventListener('change', () => {
   stage.setRange(...range());
   if (session) rebuildSession(session.song);
 });
+ui.more.addEventListener('click', () => openSettings(!ui.header.classList.contains('open')));
 ui.midi.addEventListener('click', () => {
   void audio.resume();
   void midiInput.connect();
 });
 ui.song.addEventListener('change', () => chooseSong(ui.song.value === '' ? null : Number(ui.song.value)));
-ui.file.accept = ACCEPTED;
+// Android greys out file types it does not know, such as MuseScore's.
+if (!ANDROID) ui.file.accept = ACCEPTED;
 ui.open.addEventListener('click', () => ui.file.click());
 ui.file.addEventListener('change', async () => {
   await openFile(ui.file.files?.[0]);
@@ -516,7 +571,12 @@ document.addEventListener('click', (e) => {
 });
 document.querySelectorAll('select').forEach((s) => s.addEventListener('change', () => s.blur()));
 document.addEventListener('pointerdown', () => void audio.resume());
-document.addEventListener('visibilitychange', () => document.hidden && setPlaying(false));
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) setPlaying(false);
+  else void keepAwake();
+});
+// Holding a key on a touch screen must not open a menu.
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
 const main = document.querySelector('main')!;
 addEventListener('dragover', (e) => {
@@ -535,13 +595,20 @@ if (!ui.instrument.value) ui.instrument.value = 'grand';
 ui.volume.value = saved.get('volume', '80');
 ui.touch.value = saved.get('touch', '0');
 showTouch();
-ui.size.value = saved.get('size', '21-108');
-if (!ui.size.value) ui.size.value = '21-108';
+// On a phone 88 keys would each be thinner than a finger.
+const usualSize = SMALL.matches ? '48-72' : '21-108';
+ui.size.value = saved.get('size', usualSize);
+if (!ui.size.value) ui.size.value = usualSize;
 ui.speedValue.textContent = `${ui.speed.value}%`;
 audio.setVolume(Number(ui.volume.value) / 100);
 stage.setRange(...range());
 refreshSongList(null);
 showOctave();
+if (TOUCH) {
+  ui.octave.hidden = true;
+  $('howToPlay').textContent = 'Use your MIDI keyboard, or tap the keys.';
+  $('howToLearn').textContent = 'To learn a song, choose one in the settings, or open a MIDI, MusicXML or MuseScore file there.';
+}
 void audio.setInstrument(ui.instrument.value);
 void midiInput.connectIfAllowed();
 requestAnimationFrame(frame);
