@@ -21,6 +21,14 @@ The first time an instrument is chosen, its sound is downloaded and then kept in
 
 It plays the Fluid R3 sounds instead of Musyng Kite, because their licence clearly allows passing them on. The grand piano is the same in both.
 
+## On an Android phone
+
+`npm run phone` makes `share/MIDI Keyboard phone.html`, a small file with the whole app. Copy it to the phone and open it with Chrome. Sounds are downloaded while it is open, so it needs internet.
+
+Tap **Songs and settings** for the instrument, song and MIDI keyboard. The screen shows 25 keys at first; choose your own keyboard's size when you connect one. Connect the keyboard with a USB cable, or connect Bluetooth in the free MIDI BLE Connect app first, because Chrome cannot search for Bluetooth MIDI itself.
+
+Chrome only allows MIDI on addresses it trusts. It is not confirmed that it trusts a file opened from the phone. An `https` address always works.
+
 ## Learn a song
 
 Pick a practice song, or open or drop a file:
