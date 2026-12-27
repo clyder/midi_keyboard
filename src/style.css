@@ -121,6 +121,8 @@ dialog form { display: flex; gap: 10px; }
   fieldset { max-height: none; }
 
   header.open ~ main :is(#welcome, #score) { display: none; }
+  dialog { padding: 18px 20px; }
+  #sounds form { width: min(460px, 76vw); }
   #welcome { top: 8%; }
   #welcome h1 { font-size: 26px; }
   #score { top: 8px; right: 8px; gap: 14px; padding: 4px 10px; }
