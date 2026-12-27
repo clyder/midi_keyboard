@@ -6,6 +6,9 @@ import { ACCEPTED, loadSong } from './loadSong';
 import { PRACTICE_SONGS } from './practiceSongs';
 import { Session, loopBars, type Mode } from './session';
 import { defaultParts, noteName, type Song } from './song';
+import {
+  OWN_GROUP, forgetInstrument, isSoundFile, keepInstrument, keptInstruments, ownChoice, readSounds, type OwnInstrument,
+} from './ownSounds';
 import { applyTouch } from './touch';
 import { Stage, type KeyLight } from './stage';
 
@@ -21,6 +24,15 @@ const ui = {
   midi: $<HTMLButtonElement>('midi'),
   instrument: $<HTMLSelectElement>('instrument'),
   loading: $('loading'),
+  soundsAdd: $<HTMLButtonElement>('soundsAdd'),
+  soundsEdit: $<HTMLButtonElement>('soundsEdit'),
+  soundFiles: $<HTMLInputElement>('soundFiles'),
+  sounds: $<HTMLDialogElement>('sounds'),
+  soundsName: $<HTMLInputElement>('soundsName'),
+  soundsList: $('soundsList'),
+  soundsStretch: $<HTMLInputElement>('soundsStretch'),
+  soundsProblem: $('soundsProblem'),
+  soundsDelete: $<HTMLButtonElement>('soundsDelete'),
   volume: $<HTMLInputElement>('volume'),
   touch: $<HTMLInputElement>('touch'),
   touchValue: $('touchValue'),
@@ -473,6 +485,114 @@ ui.effectsReset.addEventListener('click', () => {
 drawEffects();
 applyEffects();
 
+// ---------- Your own sounds ----------
+
+const ownInstruments: OwnInstrument[] = [];
+/** The instrument in the dialog. It only replaces the real one when saved. */
+let draft: OwnInstrument | null = null;
+
+function chooseInstrument(id: string) {
+  ui.instrument.value = id;
+  saved.set('instrument', id);
+  ui.soundsEdit.hidden = !ownInstruments.some((o) => o.id === id);
+  void audio.setInstrument(id);
+}
+
+/** Puts the player's instruments in the list, at the top. */
+function listOwnInstruments() {
+  const first = INSTRUMENTS.findIndex((i) => i.group !== OWN_GROUP);
+  INSTRUMENTS.splice(0, first, ...ownInstruments.map(ownChoice));
+  ui.instrument.querySelector('#own')?.remove();
+  if (ownInstruments.length === 0) return;
+  const group = Object.assign(document.createElement('optgroup'), { label: OWN_GROUP, id: 'own' });
+  group.append(...ownInstruments.map((o) => new Option(o.name, o.id)));
+  ui.instrument.prepend(group);
+}
+
+async function addSounds(files: File[]) {
+  if (files.length === 0) return;
+  const { sounds, stretch, failed } = await readSounds(files, audio.context);
+  if (sounds.length === 0) return notify('These sounds could not be opened. Try saving them as WAV files.');
+  const name = sounds.length === 1 ? sounds[0].fileName.replace(/\.[^.]+$/, '') : `My sounds ${ownInstruments.length + 1}`;
+  editSounds({ id: `own-${Date.now()}`, name: name.slice(0, 40), sounds, stretch });
+  if (failed.length) ui.soundsProblem.textContent = `Could not be opened, so left out: ${failed.join(', ')}`;
+}
+
+function editSounds(own: OwnInstrument) {
+  draft = { ...own, sounds: own.sounds.map((s) => ({ ...s })).sort((a, b) => a.note - b.note) };
+  const existing = ownInstruments.some((o) => o.id === own.id);
+  $('soundsTitle').textContent = existing ? 'Edit sounds' : 'New instrument';
+  $('soundsHelp').textContent = 'Choose the key that plays each recording as it was recorded.';
+  ui.soundsProblem.textContent = '';
+  ui.soundsDelete.hidden = !existing;
+  ui.soundsName.value = own.name;
+  ui.soundsStretch.checked = own.stretch;
+  ui.soundsList.replaceChildren(
+    ...draft.sounds.map((sound) => {
+      const row = document.createElement('label');
+      const file = Object.assign(document.createElement('span'), { textContent: sound.fileName, title: sound.fileName });
+      const key = document.createElement('select');
+      key.append(...Array.from({ length: 128 }, (_, midi) => new Option(noteName(midi), String(midi))));
+      key.value = String(sound.note);
+      key.addEventListener('change', () => {
+        sound.note = Number(key.value);
+        ui.soundsProblem.textContent = '';
+      });
+      row.append(file, key);
+      return row;
+    }),
+  );
+  ui.sounds.returnValue = '';
+  ui.sounds.showModal();
+}
+
+ui.sounds.querySelector('form')!.addEventListener('submit', (e) => {
+  if ((e.submitter as HTMLButtonElement | null)?.value !== 'save') return;
+  const notes = draft!.sounds.map((s) => s.note);
+  const twice = notes.find((n, i) => notes.indexOf(n) !== i);
+  if (twice === undefined) return;
+  e.preventDefault();
+  ui.soundsProblem.textContent = `Two recordings are on ${noteName(twice)}. Give each its own key.`;
+});
+ui.sounds.addEventListener('close', async () => {
+  const own = draft!;
+  draft = null;
+  const at = ownInstruments.findIndex((o) => o.id === own.id);
+  if (ui.sounds.returnValue === 'delete') {
+    ownInstruments.splice(at, 1);
+    listOwnInstruments();
+    chooseInstrument('grand');
+    await forgetInstrument(own.id).catch(() => {});
+  } else if (ui.sounds.returnValue === 'save') {
+    own.name = ui.soundsName.value.trim() || 'My sounds';
+    own.stretch = ui.soundsStretch.checked;
+    ownInstruments.splice(at < 0 ? ownInstruments.length : at, 1, own);
+    listOwnInstruments();
+    chooseInstrument(own.id);
+    await keepInstrument(own).catch(() =>
+      notify('You can play these sounds now, but the browser could not keep them for next time.'),
+    );
+  }
+});
+ui.soundsAdd.addEventListener('click', () => ui.soundFiles.click());
+ui.soundsEdit.addEventListener('click', () => {
+  const own = ownInstruments.find((o) => o.id === ui.instrument.value);
+  if (own) editSounds(own);
+});
+ui.soundFiles.addEventListener('change', async () => {
+  await addSounds([...(ui.soundFiles.files ?? [])]);
+  ui.soundFiles.value = '';
+});
+
+async function restoreSounds() {
+  ownInstruments.push(...(await keptInstruments().catch(() => [])));
+  const playing = ui.instrument.value;
+  listOwnInstruments();
+  ui.instrument.value = playing;
+  const last = saved.get('instrument', 'grand');
+  if (ownInstruments.some((o) => o.id === last)) chooseInstrument(last);
+}
+
 // ---------- Wiring ----------
 
 const groups = new Map<string, HTMLOptGroupElement>();
@@ -492,10 +612,7 @@ audio.onStatus = (status) => {
         ? 'Could not load this sound. Check the internet connection. Using a simple tone.'
         : '';
 };
-ui.instrument.addEventListener('change', () => {
-  saved.set('instrument', ui.instrument.value);
-  void audio.setInstrument(ui.instrument.value);
-});
+ui.instrument.addEventListener('change', () => chooseInstrument(ui.instrument.value));
 ui.volume.addEventListener('input', () => {
   saved.set('volume', ui.volume.value);
   audio.setVolume(Number(ui.volume.value) / 100);
@@ -559,7 +676,7 @@ ui.results.addEventListener('close', () => {
 
 addEventListener('keydown', (e) => {
   const busy = e.target instanceof HTMLButtonElement || e.target instanceof HTMLSelectElement;
-  if (e.code !== 'Space' || e.repeat || busy || !session || ui.results.open) return;
+  if (e.code !== 'Space' || e.repeat || busy || !session || document.querySelector('dialog[open]')) return;
   e.preventDefault();
   setPlaying(!playing);
 });
@@ -587,7 +704,10 @@ addEventListener('dragleave', (e) => !e.relatedTarget && main.classList.remove('
 addEventListener('drop', (e) => {
   e.preventDefault();
   main.classList.remove('dropping');
-  void openFile(e.dataTransfer?.files[0]);
+  const files = [...(e.dataTransfer?.files ?? [])];
+  const sounds = files.filter(isSoundFile);
+  if (sounds.length) void addSounds(sounds);
+  else void openFile(files[0]);
 });
 
 ui.instrument.value = saved.get('instrument', 'grand');
@@ -610,5 +730,6 @@ if (TOUCH) {
   $('howToLearn').textContent = 'To learn a song, choose one in the settings, or open a MIDI, MusicXML or MuseScore file there.';
 }
 void audio.setInstrument(ui.instrument.value);
+void restoreSounds();
 void midiInput.connectIfAllowed();
 requestAnimationFrame(frame);

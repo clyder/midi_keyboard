@@ -13,6 +13,9 @@
       <div class="row">
         <button id="midi" type="button"></button>
         <label>Instrument <select id="instrument"></select></label>
+        <button id="soundsEdit" type="button" hidden>Edit sounds</button>
+        <button id="soundsAdd" type="button" title="Make an instrument from your own WAV or other sound files">Add sounds</button>
+        <input id="soundFiles" type="file" accept=".wav,audio/*" multiple hidden />
         <button id="effectsButton" type="button" aria-expanded="false" aria-controls="effects">Effects</button>
         <span class="spacer"></span>
         <label title="Right: soft playing sounds louder. Left: you need to press harder. After each note you see how hard you pressed, and the loudness used (1 to 127).">Key sensitivity
@@ -87,6 +90,21 @@
       <form method="dialog">
         <button value="again" class="main">Play again</button>
         <button value="close">Close</button>
+      </form>
+    </dialog>
+    <dialog id="sounds">
+      <form method="dialog">
+        <h2 id="soundsTitle"></h2>
+        <label>Name <input id="soundsName" type="text" maxlength="40" required /></label>
+        <p id="soundsHelp"></p>
+        <div id="soundsList"></div>
+        <label><input id="soundsStretch" type="checkbox" />Play the nearest recording on the keys in between, higher or lower</label>
+        <p id="soundsProblem" role="alert"></p>
+        <div class="row">
+          <button id="soundsSave" value="save" class="main">Save</button>
+          <button value="cancel" formnovalidate>Cancel</button>
+          <button id="soundsDelete" value="delete" formnovalidate>Delete instrument</button>
+        </div>
       </form>
     </dialog>
     <script type="module" src="/src/main.ts"></script>

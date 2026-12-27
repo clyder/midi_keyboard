@@ -51,6 +51,16 @@ To practise a difficult section, choose its bars next to **Loop bars**. Bar numb
 
 Pressing a key sends a wave of light up its lane, brighter the harder you play. It is left out if Windows is set to show fewer animations.
 
+## Your own sounds
+
+**Add sounds** makes an instrument from your own WAV files. MP3, OGG, FLAC and M4A work too, and you can also drop the files on the app.
+
+- **One recording** is played higher or lower across all keys. The app listens for its pitch so that it is in tune. Far from the original key it sounds faster or slower.
+- **Several recordings with notes in their names**, such as `Guitar C3.wav` and `Guitar F#3.wav`, go on those keys. The keys in between play the nearest one.
+- **Other recordings**, such as drums, get one key each from middle C (C4) up.
+
+You can change the keys before saving, or later with **Edit sounds**. A loop stored in a WAV file repeats while the key is held. There is one recording per key, so separate soft and loud recordings are not supported. The sounds are kept in this browser on this computer only.
+
 ## Key sensitivity
 
 Move **Key sensitivity** to the right if soft playing is too quiet, or to the left if everything comes out too loud. After each note it shows how hard you pressed and the loudness used, from 1 to 127. It only affects a MIDI keyboard.
@@ -72,6 +82,7 @@ Space plays and pauses. Bluetooth headphones and speakers add a delay, so use a 
 - `src/session.ts`: following a song and scoring, with no audio or screen code
 - `src/midiFile.ts`, `src/musicXml.ts`, `src/museScore.ts`: reading files; `src/score.ts` puts the bars of a score in playing order
 - `src/audio.ts`, `src/instruments.ts`: sound
+- `src/ownSounds.ts`: instruments made from your own recordings
 - `src/effects.ts`: the effects chain
 - `src/input.ts`: MIDI and computer keyboard input
 - `src/stage.ts`: drawing the falling notes and piano
