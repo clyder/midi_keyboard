@@ -1,5 +1,5 @@
 import { finishSong, pitchClassName, type Song, type SongNote } from './song';
-import { SCALES, degrees, noteNames, romanChords, scaleChords, tonicFor, tonicName, type Chord, type Scale } from './theory';
+import { SCALES, degrees, chordsInScale, noteNames, romanChords, scaleChords, tonicFor, tonicName, type Chord, type Scale } from './theory';
 
 export type Drill = 'scale' | 'chords' | 'chords7' | 'arpeggios' | 'arpeggios7';
 export type Hands = 'right' | 'left' | 'both';
@@ -226,10 +226,13 @@ export interface BackingOptions {
 const LENGTH = 360;
 
 export function makeBacking({ key, scale: scaleId, progression: id, band }: BackingOptions): Song {
-  const { name, chords: roman, feel, bpm } = findProgression(id);
+  const { name, group, chords: roman, scale: suits, feel, bpm } = findProgression(id);
   const scale = findScale(scaleId);
   const tonic = tonicFor(key, scale);
-  const chords = romanChords(roman, tonic);
+  // Pentatonic and blues scales are meant to be played over the usual blues chords.
+  const asWritten = scaleId === suits || (group === 'Blues' && scale.group === 'Pentatonic and blues');
+  const written = romanChords(roman, tonic);
+  const chords = asWritten ? written : chordsInScale(roman, tonic, scale);
   const pattern = PATTERNS[feel];
   const beat = 60 / bpm;
   const count = Math.ceil(LENGTH / (4 * beat) / chords.length) * chords.length;
@@ -258,7 +261,7 @@ export function makeBacking({ key, scale: scaleId, progression: id, band }: Back
         const step = target > low + fifth ? target - 1 : target + 1;
         [low, low + third, low + fifth, step].forEach((m, i) => add('bass', m, i, 0.9, 85));
       } else if (feel === 'shuffle') {
-        [low, low + third, low + fifth, low + 9].forEach((m, i) => add('bass', m, i, 0.85, 90));
+        [low, low + third, low + fifth, low + (third === 4 ? 9 : tones[3] ?? 12)].forEach((m, i) => add('bass', m, i, 0.85, 90));
       } else if (feel === 'ballad') {
         add('bass', low, 0, 1.9, 80);
         add('bass', low + fifth, 2, 1.9, 72);
@@ -267,6 +270,8 @@ export function makeBacking({ key, scale: scaleId, progression: id, band }: Back
       }
     }
   }
+  const spelled = noteNames(tonic, scale, chords);
+  const marks = marked(key, scale);
   return {
     title: `${name} in ${tonicName(tonic)}`,
     notes: notes.sort((a, b) => a.time - b.time || a.midi - b.midi),
@@ -276,8 +281,12 @@ export function makeBacking({ key, scale: scaleId, progression: id, band }: Back
     warnings: [],
     bpm,
     labels,
-    names: noteNames(tonic, scale, chords),
-    scale: marked(key, scale),
-    backing: { section: chords.length },
+    names: spelled,
+    scale: marks,
+    backing: {
+      section: chords.length,
+      label: chords.every((c, i) => c.name === written[i].name) ? progressionLabel(findProgression(id)) : `${name}, ${scaleTitle(scale)}`,
+      about: `Chords: ${[...new Set(chords.map((c) => c.name))].join(', ')}. Scale: ${marks.notes.map((n) => spelled[n]).join(' ')}`,
+    },
   };
 }

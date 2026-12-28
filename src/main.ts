@@ -60,6 +60,7 @@ const ui = {
   octavesBox: $('octavesBox'),
   backingOptions: $('backingOptions'),
   progression: $<HTMLSelectElement>('progression'),
+  backingAbout: $('backingAbout'),
   band: $('band'),
   bandVolume: $<HTMLInputElement>('bandVolume'),
   play: $<HTMLButtonElement>('play'),
@@ -293,10 +294,15 @@ function makeTraining(): Song {
   const scale = ui.scale.value;
   if (ui.song.value === BACKING) {
     const on = (part: string) => ui.band.querySelector<HTMLInputElement>(`[value=${part}]`)!.checked;
-    return makeBacking({
+    const song = makeBacking({
       key, scale, progression: ui.progression.value,
       band: { chords: on('chords'), bass: on('bass'), drums: on('drums') },
     });
+    for (const option of ui.progression.options) {
+      option.text = option.selected ? song.backing!.label : progressionLabel(findProgression(option.value));
+    }
+    ui.backingAbout.textContent = song.backing!.about;
+    return song;
   }
   const chords = !!findScale(scale).chords;
   if (!chords) ui.drill.value = 'scale';

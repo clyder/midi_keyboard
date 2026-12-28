@@ -87,6 +87,34 @@ describe('backing tracks', () => {
     const second = song.notes.filter((n) => n.voice === 'chords' && n.time >= bar && n.time < 2 * bar);
     expect(new Set(second.map((n) => n.midi % 12))).toEqual(new Set([2, 6, 9]));
   });
+  it('change their chords with the scale', () => {
+    const played = (scale: string, id = 'pop', key = 0) => {
+      const song = makeBacking({ key, scale, progression: id, band });
+      return song.labels!.slice(0, 4).map((l) => l.text).join(' ');
+    };
+    expect(played('major')).toBe('C G Am F');
+    expect(played('minor')).toBe('Cm Gm A♭ Fm');
+    expect(played('minorPentatonic')).toBe('Cm Gm A♭ Fm');
+    expect(played('majorPentatonic')).toBe('C G Am F');
+    expect(played('dorian')).toBe('Cm Gm A° F');
+    expect(played('blues')).toBe('C7 G7 Am F7');
+    expect(played('chromatic')).toBe('C G Am F');
+    expect(played('minor', 'twoFive').startsWith('Dm7♭5 Gm7 Cm7')).toBe(true);
+    expect(played('major', 'epic')).toBe('C Am Em B°');
+    // The usual scales for a blues keep its chords.
+    expect(played('minorPentatonic', 'blues', 9)).toBe('A7 D7 A7 E7');
+    expect(played('minor', 'blues', 9)).toBe('Am7 Dm7 Am7 Em7');
+  });
+  it('work with every scale and say what they play', () => {
+    for (const p of PROGRESSIONS) for (const s of SCALES) for (let key = 0; key < 12; key++) {
+      const song = makeBacking({ key, scale: s.id, progression: p.id, band });
+      expect(song.labels!.every((l) => l.text && !l.text.includes('undefined'))).toBe(true);
+      expect(song.notes.every((n) => Number.isFinite(n.midi) && Number.isFinite(n.time))).toBe(true);
+    }
+    const { label, about } = makeBacking({ key: 0, scale: 'minor', progression: 'pop', band }).backing!;
+    expect(label).toBe('Pop, natural minor');
+    expect(about).toBe('Chords: Cm, Gm, A♭, Fm. Scale: C D E♭ F G A♭ B♭');
+  });
   it('can leave out players, and score nothing', () => {
     for (const p of PROGRESSIONS) {
       for (let key = 0; key < 12; key++) {

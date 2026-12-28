@@ -31,7 +31,14 @@ export interface Song {
   /** Notes to mark on the keys, as pitches from 0 (C) to 11 (B). */
   scale?: { root: number; notes: number[] };
   /** Set for a track to play along with: nothing is scored, and it starts again at the end. */
-  backing?: { /** Bars before the chords repeat. */ section: number };
+  backing?: {
+    /** Bars before the chords repeat. */
+    section: number;
+    /** What to call the progression in this scale. */
+    label: string;
+    /** Its chords and the notes of the scale, in words. */
+    about: string;
+  };
 }
 
 const NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];

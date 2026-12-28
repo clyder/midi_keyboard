@@ -33,6 +33,7 @@ button.main:hover { background-color: #f4c566; }
 select { max-width: 260px; }
 input[type='range'], input[type='checkbox'], input[type='radio'] { accent-color: var(--brass); }
 input[type='range'] { width: 110px; }
+#backingAbout { color: var(--soft); }
 output { font-variant-numeric: tabular-nums; color: var(--text); }
 #speedValue { min-width: 3.2em; }
 #touchValue { min-width: 5.2em; }

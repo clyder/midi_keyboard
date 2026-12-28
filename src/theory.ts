@@ -137,6 +137,23 @@ export function scaleChords({ chords }: Scale, tonic: Tonic, sevenths: boolean):
   );
 }
 
+/** Plays a progression with the chords of another scale: "I vi" in a minor scale becomes i and VI. */
+export function chordsInScale(text: string, tonic: Tonic, scale: Scale): Chord[] {
+  const written = romanChords(text, tonic);
+  const { chords } = scale;
+  if (!chords) return written;
+  // Blues scales turn major chords on 1, 4 and 5 into sevenths, and suit the rest as they are.
+  if ('sevenths' in chords) {
+    const blue = romanChords(chords.sevenths, tonic);
+    return written.map((c) => (c.tones[1] === 4 && blue.find((b) => b.root === c.root)) || c);
+  }
+  const [triads, sevenths] = [false, true].map((four) => scaleChords(scale, tonic, four));
+  return text.split(' ').map((token, i) => {
+    const step = ROMAN.indexOf(/[IV]+/i.exec(token)![0].toUpperCase());
+    return (written[i].tones.length === 4 ? sevenths : triads)[step];
+  });
+}
+
 /** Names for all twelve notes that suit the key. */
 export function noteNames(tonic: Tonic, { up, chords }: Scale, used: Chord[]): string[] {
   const names: string[] = [];

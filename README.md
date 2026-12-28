@@ -61,7 +61,7 @@ The chords are the ones built on each note of the scale. Pentatonic scales use t
 
 Choose **Backing track** under Song, then a key and a chord progression. A band of electric piano, bass and drums plays it and starts again after about six minutes. Nothing is scored.
 
-The name of the current chord stays above the keys. The keys of the chosen scale are marked in green, with the key note in orange. Each progression picks a scale that suits it, and you can choose another. Turn off **Piano** to play the chords yourself. Key, scale and band can be changed while it plays.
+The name of the current chord stays above the keys. The keys of the chosen scale are marked in green, with the key note in orange. Each progression picks a scale that suits it. Choose another and the band changes its chords to match: Pop in C is C, G, Am, F in major and Cm, Gm, A♭, Fm in natural minor. The chords and the notes of the scale are listed next to the band. Some scales only change the marks on the keys: a pentatonic scale of the same kind, any pentatonic or blues scale over a blues progression, and whole tone, diminished and chromatic. Turn off **Piano** to play the chords yourself. Key, scale and band can be changed while it plays.
 
 ## Your own sounds
 
