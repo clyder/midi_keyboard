@@ -51,6 +51,18 @@ To practise a difficult section, choose its bars next to **Loop bars**. Bar numb
 
 Pressing a key sends a wave of light up its lane, brighter the harder you play. It is left out if Windows is set to show fewer animations.
 
+## Practise scales, chords and arpeggios
+
+Choose **Scales, chords and arpeggios** under Song, then a key, one of 17 scales, the exercise and the hands. Exercises are placed where they fit your keyboard. They work like songs: listen, wait or in time, with speed, looping and accuracy.
+
+The chords are the ones built on each note of the scale. Pentatonic scales use the chords of the full major or minor scale, and the blues scales use the I, IV and V chords. The whole tone, diminished and chromatic scales have no chord exercises.
+
+## Play along with a backing track
+
+Choose **Backing track** under Song, then a key and a chord progression. A band of electric piano, bass and drums plays it and starts again after about six minutes. Nothing is scored.
+
+The name of the current chord stays above the keys. The keys of the chosen scale are marked in green, with the key note in orange. Each progression picks a scale that suits it, and you can choose another. Turn off **Piano** to play the chords yourself. Key, scale and band can be changed while it plays.
+
 ## Your own sounds
 
 **Add sounds** makes an instrument from your own WAV files. MP3, OGG, FLAC and M4A work too, and you can also drop the files on the app.
@@ -83,6 +95,7 @@ Space plays and pauses. Bluetooth headphones and speakers add a delay, so use a 
 - `src/midiFile.ts`, `src/musicXml.ts`, `src/museScore.ts`: reading files; `src/score.ts` puts the bars of a score in playing order
 - `src/audio.ts`, `src/instruments.ts`: sound
 - `src/ownSounds.ts`: instruments made from your own recordings
+- `src/theory.ts`: scales, chords and their spelling; `src/training.ts`: exercises and backing tracks; `src/drums.ts`: the drum kit
 - `src/effects.ts`: the effects chain
 - `src/input.ts`: MIDI and computer keyboard input
 - `src/stage.ts`: drawing the falling notes and piano

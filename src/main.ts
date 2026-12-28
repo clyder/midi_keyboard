@@ -9,7 +9,11 @@ import { defaultParts, noteName, type Song } from './song';
 import {
   OWN_GROUP, forgetInstrument, isSoundFile, keepInstrument, keptInstruments, ownChoice, readSounds, type OwnInstrument,
 } from './ownSounds';
+import { SCALES } from './theory';
 import { applyTouch } from './touch';
+import {
+  DRILLS, KEYS, PROGRESSIONS, findProgression, findScale, makeBacking, makeDrill, progressionLabel, type Drill, type Hands,
+} from './training';
 import { Stage, type KeyLight } from './stage';
 
 /** A phone, upright or sideways. Keep it the same as the query in style.css. */
@@ -46,6 +50,18 @@ const ui = {
   speed: $<HTMLInputElement>('speed'),
   speedValue: $('speedValue'),
   transport: $('transport'),
+  training: $('training'),
+  key: $<HTMLSelectElement>('key'),
+  scale: $<HTMLSelectElement>('scale'),
+  drillOptions: $('drillOptions'),
+  drill: $<HTMLSelectElement>('drill'),
+  hands: $<HTMLSelectElement>('hands'),
+  octaves: $<HTMLSelectElement>('octaves'),
+  octavesBox: $('octavesBox'),
+  backingOptions: $('backingOptions'),
+  progression: $<HTMLSelectElement>('progression'),
+  band: $('band'),
+  bandVolume: $<HTMLInputElement>('bandVolume'),
   play: $<HTMLButtonElement>('play'),
   restart: $<HTMLButtonElement>('restart'),
   progress: $<HTMLInputElement>('progress'),
@@ -217,19 +233,39 @@ async function keepAwake() {
 
 // ---------- Songs ----------
 
-function refreshSongList(selected: number | null) {
+/** The entries of the song list that are made to order. */
+const DRILL = 'drill';
+const BACKING = 'backing';
+
+function refreshSongList(selected: string) {
   ui.song.replaceChildren(
     new Option('None, just play', ''),
-    ...songs.map((s, i) => new Option(s.title, String(i))),
+    optionGroup('Training', [
+      new Option('Scales, chords and arpeggios', DRILL),
+      new Option('Backing track', BACKING),
+    ]),
+    optionGroup('Songs', songs.map((s, i) => new Option(s.title, String(i)))),
   );
-  ui.song.value = selected === null ? '' : String(selected);
+  ui.song.value = selected;
 }
 
-function chooseSong(index: number | null) {
+function chooseSong(choice: string) {
   setPlaying(false);
-  const song = index === null ? null : songs[index];
   ui.notice.hidden = true;
-  refreshSongList(index);
+  refreshSongList(choice);
+  const training = choice === DRILL || choice === BACKING;
+  ui.training.hidden = !training;
+  ui.drillOptions.hidden = choice !== DRILL;
+  ui.backingOptions.hidden = choice !== BACKING;
+  // These are chosen in the training row instead.
+  ui.parts.hidden = training;
+  ui.mode.hidden = choice === BACKING;
+  showSong(training ? makeTraining() : choice === '' ? null : songs[Number(choice)]);
+  if (choice === BACKING) void loadBand();
+  else setPlaying(false);
+}
+
+function showSong(song: Song | null) {
   ui.practice.hidden = ui.transport.hidden = !song;
   ui.welcome.hidden = !!song;
   if (!song) {
@@ -238,16 +274,57 @@ function chooseSong(index: number | null) {
     openSettings(ui.header.classList.contains('open'));
     return;
   }
-  parts = defaultParts(song);
+  parts = song.scale ? song.parts.map((_, i) => i) : defaultParts(song);
   ui.progress.max = String(song.duration);
   drawParts(song);
   const bars = barCount(song);
   ui.loop.checked = false;
   ui.loopFrom.max = ui.loopTo.max = String(bars);
   ui.loopFrom.value = '1';
-  ui.loopTo.value = String(Math.min(4, bars));
+  ui.loopTo.value = String(Math.min(song.backing?.section ?? 4, bars));
   rebuildSession(song, 0);
+  showSpeed();
   if (song.warnings.length) notify(song.warnings.join(' '));
+}
+
+/** Makes the exercise or backing track that the training row describes. */
+function makeTraining(): Song {
+  const key = Number(ui.key.value);
+  const scale = ui.scale.value;
+  if (ui.song.value === BACKING) {
+    const on = (part: string) => ui.band.querySelector<HTMLInputElement>(`[value=${part}]`)!.checked;
+    return makeBacking({
+      key, scale, progression: ui.progression.value,
+      band: { chords: on('chords'), bass: on('bass'), drums: on('drums') },
+    });
+  }
+  const chords = !!findScale(scale).chords;
+  if (!chords) ui.drill.value = 'scale';
+  for (const option of ui.drill.options) option.disabled = !chords && option.value !== 'scale';
+  ui.octavesBox.hidden = ui.drill.value !== 'scale';
+  return makeDrill({
+    key, scale, drill: ui.drill.value as Drill, hands: ui.hands.value as Hands, octaves: Number(ui.octaves.value), range: range(),
+  });
+}
+
+/** Applies the training row. A backing track can keep going while its key or band changes. */
+function changeTraining(keepPlace: boolean) {
+  for (const field of [ui.key, ui.scale, ui.drill, ui.hands, ui.octaves, ui.progression]) saved.set(field.id, field.value);
+  const backing = ui.song.value === BACKING;
+  if (!backing) setPlaying(false);
+  const song = makeTraining();
+  if (backing && keepPlace && session) rebuildSession(song);
+  else showSong(song);
+}
+
+let bandLoading = false;
+async function loadBand() {
+  bandLoading = true;
+  setPlaying(false);
+  const complete = await audio.loadBand();
+  bandLoading = false;
+  setPlaying(playing);
+  if (!complete) notify('Could not load the band. Check the internet connection. Using a simple tone.');
 }
 
 function drawParts(song: Song) {
@@ -291,12 +368,13 @@ function readLoop(song: Song) {
 function rebuildSession(song: Song, at = session?.position ?? 0) {
   audio.stopAuto();
   const [low, high] = range();
-  session = new Session(song, { mode, parts, speed: speed(), range: [low, high], loop: readLoop(song) });
+  const how = song.backing ? 'listen' : mode;
+  session = new Session(song, { mode: how, parts, speed: speed(), range: [low, high], loop: readLoop(song) });
   if (at > 0) session.seek(at);
-  if (mode !== 'listen' && session.practised === 0) {
+  if (how !== 'listen' && session.practised === 0) {
     notify('Nothing to practise with these settings, so the app plays it all.');
   }
-  ui.score.hidden = mode === 'listen';
+  ui.score.hidden = how === 'listen';
   showProgress();
 }
 
@@ -304,7 +382,7 @@ async function openFile(file: File | undefined) {
   if (!file) return;
   try {
     songs.push(loadSong(new Uint8Array(await file.arrayBuffer()), file.name));
-    chooseSong(songs.length - 1);
+    chooseSong(String(songs.length - 1));
   } catch (error) {
     notify(error instanceof Error ? error.message : 'This file could not be opened.');
   }
@@ -316,7 +394,8 @@ const speed = () => Number(ui.speed.value) / 100;
 const range = () => ui.size.value.split('-').map(Number) as [number, number];
 
 function setPlaying(on: boolean) {
-  playing = on && !!session;
+  const waiting = bandLoading && !!session?.song.backing;
+  playing = on && !!session && !waiting;
   if (playing) {
     void audio.resume();
     if (session!.finished) session!.seek(0);
@@ -324,7 +403,8 @@ function setPlaying(on: boolean) {
   } else {
     audio.stopAuto();
   }
-  ui.play.textContent = playing ? 'Pause' : 'Play';
+  ui.play.disabled = waiting;
+  ui.play.textContent = waiting ? 'Loading band' : playing ? 'Pause' : 'Play';
   if (playing) openSettings(false);
   void keepAwake();
 }
@@ -351,8 +431,9 @@ function tick(now: number) {
   const due = session.advance(elapsed);
   if (session.rounds.length > rounds) audio.stopAuto();
   for (const { note, delay } of due) {
-    audio.playAuto(note.midi, note.velocity, delay, note.duration / session.speed);
-    stage.waveForNote(note, session, parts);
+    audio.playAuto(note.midi, note.velocity, delay, note.duration / session.speed, note.voice);
+    // Beside a band, only the player's own keys send up light.
+    if (!note.voice) stage.waveForNote(note, session, parts);
   }
 }
 
@@ -370,7 +451,9 @@ function frame(now: number) {
     distortion: distortion.on ? distortion.values.drive / 100 : 0,
     label: (m) => (midiConnected || TOUCH ? undefined : computerKeys.labelFor(m)),
   });
-  if (session?.finished && playing) {
+  if (session?.finished && playing && session.song.backing) {
+    session.seek(0);
+  } else if (session?.finished && playing) {
     setPlaying(false);
     if (session.accuracy !== null) showResults(session);
   }
@@ -595,14 +678,43 @@ async function restoreSounds() {
 
 // ---------- Wiring ----------
 
-const groups = new Map<string, HTMLOptGroupElement>();
-for (const { id, name, group } of INSTRUMENTS) {
-  if (!groups.has(group)) {
-    groups.set(group, Object.assign(document.createElement('optgroup'), { label: group }));
-  }
-  groups.get(group)!.append(new Option(name, id));
+function optionGroup(label: string, options: HTMLOptionElement[]) {
+  const group = Object.assign(document.createElement('optgroup'), { label });
+  group.append(...options);
+  return group;
 }
-ui.instrument.append(...groups.values());
+const grouped = (list: { id: string; name: string; group: string }[]) =>
+  [...new Set(list.map((item) => item.group))].map((group) =>
+    optionGroup(group, list.filter((item) => item.group === group).map((item) => new Option(item.name, item.id))),
+  );
+ui.instrument.append(...grouped(INSTRUMENTS));
+
+ui.key.append(...KEYS.map((name, pitch) => new Option(name, String(pitch))));
+ui.scale.append(...grouped(SCALES));
+ui.drill.append(...DRILLS.map((d) => new Option(d.name, d.id)));
+ui.progression.append(...grouped(PROGRESSIONS.map((p) => ({ ...p, name: progressionLabel(p) }))));
+for (const field of [ui.key, ui.scale, ui.drill, ui.hands, ui.octaves, ui.progression]) {
+  const usual = field.value;
+  field.value = saved.get(field.id, usual);
+  if (!field.value) field.value = usual;
+  field.addEventListener('change', () => {
+    if (field === ui.progression) ui.scale.value = findProgression(field.value).scale;
+    changeTraining(field !== ui.progression);
+  });
+}
+ui.band.querySelectorAll('input').forEach((box) => {
+  box.checked = saved.get(`band.${box.value}`, 'on') === 'on';
+  box.addEventListener('change', () => {
+    saved.set(`band.${box.value}`, box.checked ? 'on' : 'off');
+    changeTraining(true);
+  });
+});
+ui.bandVolume.value = saved.get('bandVolume', '70');
+audio.setBandVolume(Number(ui.bandVolume.value) / 100);
+ui.bandVolume.addEventListener('input', () => {
+  saved.set('bandVolume', ui.bandVolume.value);
+  audio.setBandVolume(Number(ui.bandVolume.value) / 100);
+});
 
 audio.onStatus = (status) => {
   ui.loading.textContent =
@@ -628,14 +740,16 @@ ui.touch.addEventListener('input', () => {
 ui.size.addEventListener('change', () => {
   saved.set('size', ui.size.value);
   stage.setRange(...range());
-  if (session) rebuildSession(session.song);
+  // Exercises are placed where they fit the keyboard.
+  if (ui.song.value === DRILL) changeTraining(false);
+  else if (session) rebuildSession(session.song);
 });
 ui.more.addEventListener('click', () => openSettings(!ui.header.classList.contains('open')));
 ui.midi.addEventListener('click', () => {
   void audio.resume();
   void midiInput.connect();
 });
-ui.song.addEventListener('change', () => chooseSong(ui.song.value === '' ? null : Number(ui.song.value)));
+ui.song.addEventListener('change', () => chooseSong(ui.song.value));
 // Android greys out file types it does not know, such as MuseScore's.
 if (!ANDROID) ui.file.accept = ACCEPTED;
 ui.open.addEventListener('click', () => ui.file.click());
@@ -650,8 +764,12 @@ ui.mode.querySelectorAll('input').forEach((radio) => {
     if (session) rebuildSession(session.song);
   });
 });
+function showSpeed() {
+  const bpm = session?.song.bpm;
+  ui.speedValue.textContent = `${ui.speed.value}%${bpm ? `, ${Math.round(bpm * speed())} bpm` : ''}`;
+}
 ui.speed.addEventListener('input', () => {
-  ui.speedValue.textContent = `${ui.speed.value}%`;
+  showSpeed();
   if (session) session.speed = speed();
 });
 ui.play.addEventListener('click', () => setPlaying(!playing));
@@ -719,15 +837,15 @@ showTouch();
 const usualSize = SMALL.matches ? '48-72' : '21-108';
 ui.size.value = saved.get('size', usualSize);
 if (!ui.size.value) ui.size.value = usualSize;
-ui.speedValue.textContent = `${ui.speed.value}%`;
+showSpeed();
 audio.setVolume(Number(ui.volume.value) / 100);
 stage.setRange(...range());
-refreshSongList(null);
+refreshSongList('');
 showOctave();
 if (TOUCH) {
   ui.octave.hidden = true;
   $('howToPlay').textContent = 'Use your MIDI keyboard, or tap the keys.';
-  $('howToLearn').textContent = 'To learn a song, choose one in the settings, or open a MIDI, MusicXML or MuseScore file there.';
+  $('howToLearn').textContent = 'To learn a song or practise scales, choose one in the settings, or open a MIDI, MusicXML or MuseScore file there.';
 }
 void audio.setInstrument(ui.instrument.value);
 void restoreSounds();

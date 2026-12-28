@@ -54,6 +54,33 @@
           <label>Speed <input id="speed" type="range" min="25" max="150" step="5" value="100" /><output id="speedValue"></output></label>
         </span>
       </div>
+      <div class="row" id="training" hidden>
+        <label>Key <select id="key"></select></label>
+        <label title="Its notes are marked on the keys">Scale <select id="scale"></select></label>
+        <span id="drillOptions" class="row">
+          <label>Exercise <select id="drill"></select></label>
+          <label>Hands
+            <select id="hands">
+              <option value="right">Right</option>
+              <option value="left">Left</option>
+              <option value="both">Both</option>
+            </select>
+          </label>
+          <label id="octavesBox">Octaves
+            <select id="octaves"><option>1</option><option>2</option></select>
+          </label>
+        </span>
+        <span id="backingOptions" class="row">
+          <label>Chords <select id="progression"></select></label>
+          <fieldset id="band">
+            <legend>Band</legend>
+            <label title="Turn this off to play the chords yourself"><input type="checkbox" value="chords" />Piano</label>
+            <label><input type="checkbox" value="bass" />Bass</label>
+            <label><input type="checkbox" value="drums" />Drums</label>
+          </fieldset>
+          <label>Band volume <input id="bandVolume" type="range" min="0" max="100" /></label>
+        </span>
+      </div>
       <div class="row" id="transport" hidden>
         <button id="play" type="button" class="main">Play</button>
         <button id="restart" type="button">Restart</button>
@@ -72,7 +99,7 @@
       <div id="welcome">
         <h1>Play something</h1>
         <p id="howToPlay">Use your MIDI keyboard, the mouse, or the letters shown on the keys.</p>
-        <p id="howToLearn">To learn a song, choose one above or drop a MIDI, MusicXML or MuseScore file here.</p>
+        <p id="howToLearn">To learn a song or practise scales, choose one under Song, or drop a MIDI, MusicXML or MuseScore file here.</p>
         <p id="octave"></p>
       </div>
       <dl id="score" hidden>

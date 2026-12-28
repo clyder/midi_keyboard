@@ -197,7 +197,10 @@ export class Stage {
     this.recordSlice(view);
     if (this.calm.matches) this.drawSteadyLight(view.pressed);
     else this.drawWaves();
-    if (view.session) this.drawNotes(view.session, view.parts);
+    if (view.session) {
+      this.drawNotes(view.session, view.parts);
+      this.drawLabels(view.session);
+    }
     this.drawPiano(view);
     this.drawFlashes();
     this.drawWheels(view.bend, view.vibratoDepth);
@@ -376,6 +379,27 @@ export class Stage {
     }
   }
 
+  /** Chord names come down with the notes. The current one stays above the keys until the next arrives. */
+  private drawLabels({ song, position }: Session) {
+    const { labels } = song;
+    if (!labels) return;
+    const { ctx } = this;
+    const rest = this.pianoTop - 40;
+    ctx.textAlign = 'left';
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#10231f';
+    labels.forEach(({ time, text }, i) => {
+      const y = Math.min(rest, this.yAt(time, position) - 6);
+      const next = labels[i + 1];
+      if (y < 0 || (next && this.yAt(next.time, position) - 6 > rest - 26)) return;
+      const now = time <= position;
+      ctx.font = `600 ${now ? 26 : 18}px ${FONT}`;
+      ctx.fillStyle = now ? PART_COLOURS[0].white : HIT;
+      ctx.strokeText(text, 28, y);
+      ctx.fillText(text, 28, y);
+    });
+  }
+
   private yAt(time: number, position: number) {
     return this.pianoTop - ((time - position) / VISIBLE) * this.pianoTop;
   }
@@ -394,6 +418,7 @@ export class Stage {
     ctx.textAlign = 'center';
     for (const note of session.notes) {
       if (note.time > session.position + VISIBLE) break;
+      if (note.voice === 'drums') continue;
       if (note.time + note.duration < session.position || note.state === 'skipped' || !session.includes(note)) continue;
       const key = this.byMidi.get(note.midi);
       if (!key) continue;
@@ -433,7 +458,7 @@ export class Stage {
       if (w >= 13 && h >= 17) {
         ctx.fillStyle = '#10231f';
         ctx.font = `600 ${Math.min(14, w * 0.62)}px ${FONT}`;
-        ctx.fillText(pitchClassName(note.midi), x + w / 2, bottom - 6);
+        ctx.fillText(session.song.names?.[note.midi % 12] ?? pitchClassName(note.midi), x + w / 2, bottom - 6);
       }
     }
     ctx.restore();
@@ -448,7 +473,7 @@ export class Stage {
       for (const n of session.notes) {
         // While waiting, notes at this exact moment have not sounded yet.
         if (session.waiting ? n.time >= session.position : n.time > session.position) break;
-        if (n.state === 'auto' && session.includes(n) && n.time + n.duration > session.position) {
+        if (n.state === 'auto' && n.voice !== 'drums' && session.includes(n) && n.time + n.duration > session.position) {
           lit.set(n.midi, this.colours(n, session, parts).white);
         }
       }
@@ -470,6 +495,7 @@ export class Stage {
     for (const key of this.keys) {
       if (key.black) this.drawBlackKey(key, lit.get(key.midi), lit.has(key.midi) && !wanted.has(key.midi));
     }
+    if (session?.song.scale) this.drawScale(session.song.scale);
     for (const key of this.keys) this.drawKeyText(key, wanted.has(key.midi), lit.has(key.midi), label(key.midi));
 
     // The strip of red felt that sits behind the keys of a real piano, and its shadow.
@@ -521,6 +547,20 @@ export class Stage {
     ctx.fill();
   }
 
+  /** Marks the keys that belong to the scale, with the key note in its own colour. */
+  private drawScale({ root, notes }: { root: number; notes: number[] }) {
+    const { ctx } = this;
+    for (const { midi, x, width, black } of this.keys) {
+      if (!notes.includes(midi % 12)) continue;
+      const bottom = this.pianoTop + this.pianoHeight * (black ? 0.63 : 1);
+      const w = Math.min(26, width * 0.62);
+      ctx.fillStyle = midi % 12 === root ? '#d98a12' : '#2f9e86';
+      ctx.beginPath();
+      ctx.roundRect(x + (width - w) / 2, bottom - (black ? 19 : 16), w, 5, 2.5);
+      ctx.fill();
+    }
+  }
+
   private drawKeyText(key: KeyBox, wanted: boolean, lit: boolean, typed: string | undefined) {
     const { ctx } = this;
     const { black, width } = key;
@@ -541,7 +581,7 @@ export class Stage {
     if (!black && key.midi % 12 === 0 && width >= 12) {
       ctx.fillStyle = '#4c5b56';
       ctx.font = `${Math.min(12, width * 0.55)}px ${FONT}`;
-      ctx.fillText(`C${key.midi / 12 - 1}`, middle, bottom - 17);
+      ctx.fillText(`C${key.midi / 12 - 1}`, middle, bottom - 20);
     }
   }
 

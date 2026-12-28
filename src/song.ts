@@ -8,6 +8,8 @@ export interface SongNote {
   velocity: number;
   /** Index into Song.parts. */
   part: number;
+  /** Played by the backing band instead of the chosen instrument. Drums use General MIDI numbers. */
+  voice?: 'chords' | 'bass' | 'drums';
 }
 
 export interface Song {
@@ -20,6 +22,16 @@ export interface Song {
   duration: number;
   /** Things in the file that could not be followed, in plain words. */
   warnings: string[];
+  /** Beats a minute at 100% speed, if it is the same all the way through. */
+  bpm?: number;
+  /** Chord names to show, in order. */
+  labels?: { time: number; text: string }[];
+  /** What to call each of the twelve notes in this key. */
+  names?: string[];
+  /** Notes to mark on the keys, as pitches from 0 (C) to 11 (B). */
+  scale?: { root: number; notes: number[] };
+  /** Set for a track to play along with: nothing is scored, and it starts again at the end. */
+  backing?: { /** Bars before the chords repeat. */ section: number };
 }
 
 const NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];

@@ -1,5 +1,7 @@
 import { Effects, type EffectSettings } from './effects';
+import { Drums } from './drums';
 import { INSTRUMENTS, type Playable } from './instruments';
+import type { SongNote } from './song';
 
 /** One sounding note. */
 interface Voice {
@@ -13,6 +15,9 @@ export const BEND_RANGE = 2;
 export const VIBRATO_RANGE = 0.5;
 /** Smooths the steps between pitch wheel messages. */
 const BEND_GLIDE = 0.015;
+
+/** The band's instruments. The offline version carries these too. */
+const BAND = { chords: 'electric_piano_1', bass: 'electric_bass_finger' };
 
 export type LoadStatus = { state: 'loading'; percent: number } | { state: 'ready' } | { state: 'failed' };
 
@@ -35,10 +40,16 @@ export class AudioEngine {
   private vibratoAt = 0;
   private vibratoTimer = 0;
   private readonly effects = new Effects(this.context);
+  /** The backing band skips the effects, which are for the player's own sound. */
+  private readonly bandOut = this.context.createGain();
+  private readonly band: Partial<Record<'chords' | 'bass', Playable>> = {};
+  private bandLoad: Promise<boolean> | null = null;
+  private readonly drums = new Drums(this.context, this.bandOut);
 
   constructor() {
     // A gentle limiter, so big chords do not crackle.
     const limiter = new DynamicsCompressorNode(this.context, { threshold: -8, ratio: 12, attack: 0.003, release: 0.15 });
+    this.bandOut.connect(this.master);
     this.effects.output.connect(this.master).connect(limiter).connect(this.context.destination);
   }
 
@@ -53,6 +64,39 @@ export class AudioEngine {
   /** 0 to 1 */
   setVolume(volume: number) {
     this.master.gain.setTargetAtTime(volume * volume * 1.4, this.context.currentTime, 0.01);
+  }
+
+  setBandVolume(volume: number) {
+    this.bandOut.gain.setTargetAtTime(volume * volume * 1.4, this.context.currentTime, 0.01);
+  }
+
+  /** Fetches the band's sounds once. False if some are missing; those parts then use a simple tone. */
+  loadBand(): Promise<boolean> {
+    this.bandLoad ??= Promise.all(
+      Object.entries(BAND).map(async ([part, id]) => {
+        let loaded = 0;
+        const sound = INSTRUMENTS.find((i) => i.id === id)!.create(this.context, {
+          destination: this.bandOut,
+          onLoadProgress: (p) => (loaded = p.loaded),
+        });
+        try {
+          await sound.ready;
+          if (loaded === 0) throw new Error('No samples arrived');
+          this.band[part as keyof typeof BAND] = sound;
+          return true;
+        } catch (error) {
+          console.warn('Band sound failed to load', error);
+          sound.dispose();
+          return false;
+        }
+      }),
+    ).then((all) => {
+      const complete = all.every(Boolean);
+      // Try again next time.
+      if (!complete) this.bandLoad = null;
+      return complete;
+    });
+    return this.bandLoad;
   }
 
   async setInstrument(id: string) {
@@ -172,8 +216,12 @@ export class AudioEngine {
   }
 
   /** Plays a note of the song, starting after some real seconds. */
-  playAuto(midi: number, velocity: number, delay: number, duration: number) {
-    const voice = this.start(midi, velocity, this.context.currentTime + delay, duration);
+  playAuto(midi: number, velocity: number, delay: number, duration: number, part?: SongNote['voice']) {
+    const time = this.context.currentTime + delay;
+    if (part === 'drums') return this.drums.hit(midi, velocity, time);
+    const voice = part
+      ? this.start(midi, velocity, time, duration, this.band[part], this.bandOut)
+      : this.start(midi, velocity, time, duration);
     this.auto.add(voice);
     setTimeout(() => this.auto.delete(voice), (delay + duration + 1) * 1000);
   }
@@ -191,21 +239,24 @@ export class AudioEngine {
     this.pedalled.clear();
   }
 
-  private start(note: number, velocity: number, time?: number, duration?: number): Voice {
-    if (!this.instrument) return this.simpleTone(note, velocity, time, duration);
-    const handle = this.instrument.start({ note, velocity, time, duration });
+  private start(
+    note: number, velocity: number, time?: number, duration?: number,
+    sound: Playable | null | undefined = this.instrument, output: AudioNode = this.effects.input,
+  ): Voice {
+    if (!sound) return this.simpleTone(note, velocity, time, duration, output);
+    const handle = sound.start({ note, velocity, time, duration });
     return { stop: () => handle(), bend: (semitones) => handle.glideTo(semitones, BEND_GLIDE) };
   }
 
   /** A plain built-in tone, used while samples load or when there is no internet. */
-  private simpleTone(midi: number, velocity: number, time = this.context.currentTime, duration?: number): Voice {
+  private simpleTone(midi: number, velocity: number, time = this.context.currentTime, duration: number | undefined, output: AudioNode): Voice {
     const osc = new OscillatorNode(this.context, { type: 'triangle', frequency: 440 * 2 ** ((midi - 69) / 12) });
     const gain = new GainNode(this.context, { gain: 0 });
     const peak = 0.35 * (velocity / 127) ** 1.5;
     gain.gain.setValueAtTime(0, time);
     gain.gain.linearRampToValueAtTime(peak, time + 0.005);
     gain.gain.setTargetAtTime(0, time + 0.005, 0.7);
-    osc.connect(gain).connect(this.effects.input);
+    osc.connect(gain).connect(output);
     osc.start(time);
     osc.stop(time + 5);
     let stopped = false;

@@ -39,12 +39,6 @@ const twinkleBLeft = 'C3:2 F3:2 C3:2 G2:2';
 
 export const PRACTICE_SONGS: Song[] = [
   make(
-    'C major scale',
-    80,
-    'C4 D4 E4 F4 G4 A4 B4 C5 C5 B4 A4 G4 F4 E4 D4 C4:2',
-    'C3 D3 E3 F3 G3 A3 B3 C4 C4 B3 A3 G3 F3 E3 D3 C3:2',
-  ),
-  make(
     'Twinkle, Twinkle, Little Star',
     96,
     [twinkleA, twinkleB, twinkleB, twinkleA].join(' '),
