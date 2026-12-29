@@ -29,6 +29,19 @@ Tap **Songs and settings** for the instrument, song and MIDI keyboard. The scree
 
 Chrome only allows MIDI on addresses it trusts. It is not confirmed that it trusts a file opened from the phone. An `https` address always works.
 
+## On an iPhone or iPad
+
+Safari has no MIDI support, so with a MIDI keyboard the app must be opened in another browser, such as the free [MIDIWeb Browser](https://apps.apple.com/app/midiweb-browser/id6757226617) (iOS or iPadOS 17.6 or later). Playing on the screen works in Safari too. An HTML file saved on the device is only shown as a preview, so open the app through an address:
+
+1. Double-click `phone.bat` on the computer, or run `npm run wifi`. If Windows asks, allow access on private networks.
+2. Connect the iPhone or iPad to the same Wi-Fi.
+3. In MIDIWeb Browser, open the `Network` address the window shows, such as `http://192.168.1.20:5174`.
+4. Connect the MIDI keyboard with a USB cable or Bluetooth, then tap **Connect MIDI keyboard**.
+
+The app is only reachable on your own network and while that window is open. The device needs internet for the sounds. The large offline file is not made for iPhone and iPad.
+
+This has not been tried on a real iPhone or iPad yet.
+
 ## Learn a song
 
 Pick a practice song, or open or drop a file:
@@ -98,6 +111,7 @@ Space plays and pauses. Bluetooth headphones and speakers add a delay, so use a 
 - `src/theory.ts`: scales, chords and their spelling; `src/training.ts`: exercises and backing tracks; `src/drums.ts`: the drum kit
 - `src/effects.ts`: the effects chain
 - `src/input.ts`: MIDI and computer keyboard input
+- `src/device.ts`: telling iPhones, iPads and Android phones apart
 - `src/stage.ts`: drawing the falling notes and piano
 - `scripts/share.ts`: packing the offline version
 - `src/main.ts`: connecting it all to the page

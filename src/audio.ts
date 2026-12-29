@@ -47,6 +47,9 @@ export class AudioEngine {
   private readonly drums = new Drums(this.context, this.bandOut);
 
   constructor() {
+    // Without this, the silent switch of an iPhone also silences the app.
+    const { audioSession } = navigator as { audioSession?: { type: string } };
+    if (audioSession) audioSession.type = 'playback';
     // A gentle limiter, so big chords do not crackle.
     const limiter = new DynamicsCompressorNode(this.context, { threshold: -8, ratio: 12, attack: 0.003, release: 0.15 });
     this.bandOut.connect(this.master);
