@@ -49,7 +49,7 @@ export class MidiInput {
   }
 
   private async refresh() {
-    const present = [...this.access!.inputs.values()].filter((i) => i.state === 'connected');
+    const present = [...this.access!.inputs.values()].filter((i) => i.state !== 'disconnected');
     for (const [id, notes] of this.held) {
       if (present.some((i) => i.id === id)) continue;
       // Unplugged mid-note: do not leave notes ringing.
@@ -65,7 +65,8 @@ export class MidiInput {
       const name = input.name || 'MIDI keyboard';
       input.onmidimessage = (e) => this.message(input.id, e.data);
       try {
-        await input.open();
+        // MIDI added to a browser by an app may leave this out.
+        await input.open?.();
         names.push(name);
       } catch {
         busy.push(name);

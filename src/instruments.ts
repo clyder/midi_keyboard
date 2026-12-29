@@ -1,3 +1,4 @@
+import { APPLE_MOBILE } from './device.ts';
 import { CacheStorage, Soundfont, SplendidGrandPiano, type NoteHandle, type SmplrOptions } from 'smplr';
 
 type Create = (context: AudioContext, options: SmplrOptions) => Playable;
@@ -35,11 +36,16 @@ const storage = OFFLINE ? packed : cached ? CacheStorage() : undefined;
 const shared = storage ? { storage } : {};
 const kit = OFFLINE ? { kit: OFFLINE_KIT } : {};
 
+// Older iPhones and iPads cannot play Ogg sounds. smplr only avoids them in Safari itself, not in other apps.
+const mp3 = APPLE_MOBILE && !OFFLINE;
+const mp3Url = (id: string) => `https://gleitz.github.io/midi-js-soundfonts/MusyngKite/${id}-mp3.js`;
+const pianoFormats = mp3 ? { formats: ['m4a'] } : {};
+
 const gm = (group: string, id: string, name: string): InstrumentChoice => ({
   id,
   name,
   group,
-  create: (context, options) => Soundfont(context, { ...options, ...shared, ...kit, instrument: id }),
+  create: (context, options) => Soundfont(context, { ...options, ...shared, ...kit, ...(mp3 ? { instrumentUrl: mp3Url(id) } : { instrument: id }) }),
 });
 
 export const INSTRUMENTS: InstrumentChoice[] = [
@@ -47,7 +53,7 @@ export const INSTRUMENTS: InstrumentChoice[] = [
     id: 'grand',
     name: 'Grand piano',
     group: 'Pianos',
-    create: (context, options) => SplendidGrandPiano(context, { ...options, ...shared }),
+    create: (context, options) => SplendidGrandPiano(context, { ...options, ...shared, ...pianoFormats }),
   },
   gm('Pianos', 'electric_piano_1', 'Electric piano'),
   gm('Pianos', 'electric_piano_2', 'Bright electric piano'),

@@ -98,6 +98,13 @@ dialog dt { font-size: 15px; }
 dialog dd { font-size: 16px; }
 dialog form { display: flex; gap: 10px; }
 
+/* Fingers need bigger buttons. Safari zooms in on fields with letters smaller than 16px, and on double taps. */
+@media (pointer: coarse) {
+  button, select, input[type='number'], #sounds input[type='text'] { min-height: 40px; font-size: 16px; }
+  body { touch-action: manipulation; -webkit-touch-callout: none; -webkit-text-size-adjust: 100%; }
+  button, label, #stage { user-select: none; -webkit-user-select: none; }
+}
+
 /* Phones, upright or sideways. Keep the query the same as SMALL in main.ts. */
 @media (max-width: 640px), (max-height: 500px) {
   /* Closed, only the button and the transport show, so the keys get the space. */

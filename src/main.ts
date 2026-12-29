@@ -1,4 +1,5 @@
 import { AudioEngine, BEND_RANGE } from './audio';
+import { ANDROID, APPLE_MOBILE } from './device';
 import { EFFECTS, defaultEffects, readEffects } from './effects';
 import { ComputerKeys, MidiInput, type KeyHandler, type MidiStatus } from './input';
 import { INSTRUMENTS } from './instruments';
@@ -19,7 +20,6 @@ import { Stage, type KeyLight } from './stage';
 /** A phone, upright or sideways. Keep it the same as the query in style.css. */
 const SMALL = matchMedia('(max-width: 640px), (max-height: 500px)');
 const TOUCH = matchMedia('(pointer: coarse)').matches;
-const ANDROID = /Android/.test(navigator.userAgent);
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const ui = {
@@ -122,7 +122,7 @@ const keys: KeyHandler = {
     if (!audio.running) {
       void audio.resume();
       // Browsers stay silent until the page is clicked once.
-      setTimeout(() => !audio.running && notify('Click anywhere on the page to turn the sound on.'), 300);
+      setTimeout(() => !audio.running && notify(`${TOUCH ? 'Tap' : 'Click'} anywhere on the page to turn the sound on.`), 300);
     }
     audio.noteOn(midi, velocity);
     let light: KeyLight = 'free';
@@ -200,14 +200,18 @@ function showMidiStatus(status: MidiStatus) {
   midiConnected = status.state === 'connected';
   ui.midi.disabled = status.state === 'unsupported';
   ui.midi.textContent = {
-    unsupported: isSecureContext
-      ? 'This browser has no MIDI support. Use Chrome or Edge.'
-      : 'The browser does not allow MIDI when the app is opened this way.',
+    unsupported: APPLE_MOBILE
+      ? 'No MIDI in this browser. Open the app in MIDIWeb Browser from the App Store'
+      : isSecureContext
+        ? 'This browser has no MIDI support. Use Chrome or Edge.'
+        : 'The browser does not allow MIDI when the app is opened this way.',
     off: 'Connect MIDI keyboard',
     denied: 'MIDI was blocked. Allow it in the site settings, then click here',
     none: ANDROID
       ? 'No MIDI keyboard found. Use a USB cable, or connect Bluetooth in the MIDI BLE Connect app first'
-      : 'No MIDI keyboard found. Plug one in',
+      : APPLE_MOBILE
+        ? 'No MIDI keyboard found. Use a USB cable, or connect it with Bluetooth first'
+        : 'No MIDI keyboard found. Plug one in',
     connected: status.state === 'connected' ? status.names.join(', ') : '',
     busy: status.state === 'busy' ? `${status.names.join(', ')} is in use by another program` : '',
   }[status.state];
@@ -756,8 +760,8 @@ ui.midi.addEventListener('click', () => {
   void midiInput.connect();
 });
 ui.song.addEventListener('change', () => chooseSong(ui.song.value));
-// Android greys out file types it does not know, such as MuseScore's.
-if (!ANDROID) ui.file.accept = ACCEPTED;
+// Phones and tablets grey out file types they do not know, such as MuseScore's.
+if (!ANDROID && !APPLE_MOBILE) ui.file.accept = ACCEPTED;
 ui.open.addEventListener('click', () => ui.file.click());
 ui.file.addEventListener('change', async () => {
   await openFile(ui.file.files?.[0]);
@@ -816,6 +820,8 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) setPlaying(false);
   else void keepAwake();
 });
+// Safari only lets sound start when a finger is lifted, and stops it for phone calls.
+addEventListener('pointerup', () => !audio.running && void audio.resume());
 // Holding a key on a touch screen must not open a menu.
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
@@ -839,8 +845,8 @@ if (!ui.instrument.value) ui.instrument.value = 'grand';
 ui.volume.value = saved.get('volume', '80');
 ui.touch.value = saved.get('touch', '0');
 showTouch();
-// On a phone 88 keys would each be thinner than a finger.
-const usualSize = SMALL.matches ? '48-72' : '21-108';
+// On a phone or tablet 88 keys would each be thinner than a finger.
+const usualSize = SMALL.matches ? '48-72' : TOUCH ? '36-84' : '21-108';
 ui.size.value = saved.get('size', usualSize);
 if (!ui.size.value) ui.size.value = usualSize;
 showSpeed();
