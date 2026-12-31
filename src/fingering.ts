@@ -95,6 +95,40 @@ function chromatic(midi: number, hand: Hand): number {
   return isBlack(midi + (hand === 'right' ? 11 : 1)) ? 1 : 2;
 }
 
+/** For the notes of a chord played together, from the lowest up. */
+export function chordFingers(notes: number, hand: Hand): number[] {
+  const right = notes === 1 ? [5] : notes === 3 ? [1, 3, 5] : [1, 2, 3, 5];
+  return hand === 'right' ? right : right.toReversed();
+}
+
+/**
+ * For a chord played one note at a time, from its root up to the next root.
+ * `root` counts from C, and `tones` from the root.
+ */
+export function arpeggioFingers(root: number, tones: number[], hand: Hand): number[] {
+  const n = tones.length;
+  const black = tones.map((t) => isBlack(root + t));
+  // The whole hand fits over the octave, unless that puts the thumb on a black key next to white ones.
+  if (!black[0] || black.every(Boolean)) {
+    if (n === 4) return hand === 'right' ? [1, 2, 3, 4, 5] : [5, 4, 3, 2, 1];
+    if (hand === 'right') return [1, 2, 3, 5];
+    // A wide step up to a black key is easier for the third finger than for the fourth.
+    return tones[1] === 4 && black[1] ? [5, 3, 2, 1] : [5, 4, 2, 1];
+  }
+  // Otherwise the thumb takes a white key, and the hand moves across it.
+  if (hand === 'right') {
+    const thumb = black.indexOf(false);
+    const fingers = Array.from({ length: n + 1 }, (_, i) => (i < thumb ? i + 2 : i - thumb + 1));
+    // The fourth from the top of the chord to the next root needs a finger more.
+    if (n === 3 && thumb === 1) fingers[n] = 4;
+    return fingers;
+  }
+  const thumb = black.lastIndexOf(false);
+  const fingers = Array.from({ length: n + 1 }, (_, i) => (i <= thumb ? thumb - i + 1 : thumb + 1 + n - i));
+  if (n === 3 && thumb === 1) fingers[2] = 4;
+  return fingers;
+}
+
 /** Finger numbers (1 is the thumb) for a scale up and down again, one for each note. */
 export function scaleFingers(key: number, scaleId: string, hand: Hand, octaves: number): number[] {
   const scale = SCALES.find((s) => s.id === scaleId)!;

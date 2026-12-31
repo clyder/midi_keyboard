@@ -1,4 +1,4 @@
-import { scaleFingers } from './fingering';
+import { arpeggioFingers, chordFingers, scaleFingers, type Hand } from './fingering';
 import { finishSong, pitchClassName, type Song, type SongNote } from './song';
 import { SCALES, degrees, chordsInScale, noteNames, romanChords, scaleChords, tonicFor, tonicName, type Chord, type Scale } from './theory';
 
@@ -97,10 +97,15 @@ export function makeDrill({ key, scale: id, drill, hands, octaves, range }: Dril
   /** Notes that move to another octave together. */
   const groups: Placed[][] = [];
   let at = 0;
-  const add = (group: Placed[], tones: number[], beats: number, left = tones.map((t) => t - 12)) => {
-    if (hands !== 'left') group.push(...tones.map((offset) => ({ part: 0, offset, at, beats })));
+  type Fingers = (hand: Hand, notes: number) => number[];
+  const add = (group: Placed[], tones: number[], beats: number, fingers?: Fingers, left = tones.map((t) => t - 12)) => {
+    const put = (part: number, offsets: number[]) => {
+      const numbers = fingers?.(part ? 'left' : 'right', offsets.length);
+      group.push(...offsets.map((offset, i) => ({ part, offset, at, beats, finger: numbers?.[i] })));
+    };
+    if (hands !== 'left') put(0, tones);
     // Alone, the left hand plays the same as the right.
-    if (hands !== 'right') group.push(...(hands === 'left' ? tones : left).map((offset) => ({ part: 1, offset, at, beats })));
+    if (hands !== 'right') put(1, hands === 'left' ? tones : left);
     at += beats;
   };
   /** Holds a last note to the end of its bar. */
@@ -128,13 +133,15 @@ export function makeDrill({ key, scale: id, drill, hands, octaves, range }: Dril
       const group: Placed[] = [];
       labels.push({ time: at, text: name });
       if (arpeggio) {
-        const rise = tones.map((t) => root + t);
-        const fall = rise.slice(1).reverse();
-        for (const tone of [...rise, root + 12, ...fall]) add(group, [tone], 0.5);
+        const rise = [...tones, 12];
+        const steps = rise.map((_, i) => i);
+        const play = (step: number, beats: number) =>
+          add(group, [root + rise[step]], beats, (hand) => [arpeggioFingers((key + root) % 12, tones, hand)[step]]);
+        for (const step of [...steps, ...steps.slice(1, -1).reverse()]) play(step, 0.5);
         // Three-note chords leave room to land on the root again.
-        if (tones.length === 3) add(group, [root], 1);
+        if (tones.length === 3) play(0, 1);
       } else {
-        add(group, tones.map((t) => root + t), 2, [root - 12]);
+        add(group, tones.map((t) => root + t), 2, (hand, notes) => chordFingers(notes, hand), [root - 12]);
       }
       groups.push(group);
     }

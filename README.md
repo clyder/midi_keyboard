@@ -68,7 +68,7 @@ Pressing a key sends a wave of light up its lane, brighter the harder you play. 
 
 Choose **Scales, chords and arpeggios** under Song, then a key, one of 17 scales, the exercise and the hands. Exercises are placed where they fit your keyboard. They work like songs: listen, wait or in time, with speed, looping and accuracy.
 
-For scales, every falling note shows which finger to use: 1 is the thumb and 5 the little finger, on both hands. The number also appears on the key when it is time to play it. The thumb has a light circle, because that is where the hand moves along: the thumb passes under the fingers, or the fingers cross over the thumb. Major and minor scales use the usual fingering, and modes that of the scale they share their keys with. The other scales have no single standard, so theirs is a comfortable suggestion. The app cannot see which finger you use, so it does not score it. Turn off **Finger numbers** to hide them.
+Every falling note shows which finger to use: 1 is the thumb and 5 the little finger, on both hands. The number also appears on the key when it is time to play it. The thumb has a light circle, because that is where the hand moves along: the thumb passes under the fingers, or the fingers cross over the thumb. Major and minor scales use the usual fingering, and modes that of the scale they share their keys with. The other scales have no single standard, so theirs is a comfortable suggestion. Chords use fingers 1, 3 and 5, or 1, 2, 3 and 5 with a seventh. Arpeggios use the usual fingering for major and minor chords, which keeps the thumb on white keys where it can, and the same idea for the others. The app cannot see which finger you use, so it does not score it. Turn off **Finger numbers** to hide them.
 
 The chords are the ones built on each note of the scale. Pentatonic scales use the chords of the full major or minor scale, and the blues scales use the I, IV and V chords. The whole tone, diminished and chromatic scales have no chord exercises.
 
@@ -110,7 +110,7 @@ Space plays and pauses. Bluetooth headphones and speakers add a delay, so use a 
 - `src/midiFile.ts`, `src/musicXml.ts`, `src/museScore.ts`: reading files; `src/score.ts` puts the bars of a score in playing order
 - `src/audio.ts`, `src/instruments.ts`: sound
 - `src/ownSounds.ts`: instruments made from your own recordings
-- `src/theory.ts`: scales, chords and their spelling; `src/fingering.ts`: which finger plays each note of a scale; `src/training.ts`: exercises and backing tracks; `src/drums.ts`: the drum kit
+- `src/theory.ts`: scales, chords and their spelling; `src/fingering.ts`: which finger plays each note of an exercise; `src/training.ts`: exercises and backing tracks; `src/drums.ts`: the drum kit
 - `src/effects.ts`: the effects chain
 - `src/input.ts`: MIDI and computer keyboard input
 - `src/device.ts`: telling iPhones, iPads and Android phones apart

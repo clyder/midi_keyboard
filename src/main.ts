@@ -313,7 +313,7 @@ function makeTraining(): Song {
   const chords = !!findScale(scale).chords;
   if (!chords) ui.drill.value = 'scale';
   for (const option of ui.drill.options) option.disabled = !chords && option.value !== 'scale';
-  ui.octavesBox.hidden = ui.fingersBox.hidden = ui.drill.value !== 'scale';
+  ui.octavesBox.hidden = ui.drill.value !== 'scale';
   return makeDrill({
     key, scale, drill: ui.drill.value as Drill, hands: ui.hands.value as Hands, octaves: Number(ui.octaves.value), range: range(),
   });

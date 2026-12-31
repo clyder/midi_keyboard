@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { scaleFingers, type Hand } from '../src/fingering';
+import { arpeggioFingers, chordFingers, scaleFingers, type Hand } from '../src/fingering';
 import { isBlack } from '../src/song';
 import { SCALES } from '../src/theory';
 import { makeDrill } from '../src/training';
@@ -49,5 +49,42 @@ describe('scale fingering', () => {
   it('gives each hand its own', () => {
     const { notes } = makeDrill({ key: 0, scale: 'major', drill: 'scale', hands: 'both', octaves: 1, range: [21, 108] });
     expect([0, 1].map((p) => notes.filter((n) => n.part === p).slice(0, 5).map((n) => n.finger).join(''))).toEqual(['12312', '54321']);
+  });
+});
+
+describe('chord and arpeggio fingering', () => {
+  const all = (tones: number[], hand: Hand) => Array.from({ length: 12 }, (_, root) => arpeggioFingers(root, tones, hand).join('')).join(' ');
+  // Checked against Robert Kelley's chart, with the fifth finger at the ends.
+  it('is the usual one for major and minor arpeggios', () => {
+    expect(all([0, 4, 7], 'right')).toBe('1235 2124 1235 2124 1235 1235 1235 1235 2124 1235 2124 1235');
+    expect(all([0, 4, 7], 'left')).toBe('5421 2142 5321 2142 5321 5421 5321 5421 2142 5321 3213 5321');
+    expect(all([0, 3, 7], 'right')).toBe('1235 2124 1235 1235 1235 1235 2124 1235 2124 1235 2312 1235');
+    expect(all([0, 3, 7], 'left')).toBe('5421 2142 5421 5421 5421 5421 2142 5421 2142 5421 3213 5421');
+  });
+  it('keeps the thumb on a white key in seventh arpeggios', () => {
+    expect(arpeggioFingers(0, [0, 4, 7, 11], 'left').join('')).toBe('54321');
+    expect(arpeggioFingers(10, [0, 4, 7, 10], 'right').join('')).toBe('21234');
+    expect(arpeggioFingers(10, [0, 4, 7, 10], 'left').join('')).toBe('32143');
+  });
+  it('covers whole chords, and the little finger for a single bass note', () => {
+    expect([chordFingers(3, 'right'), chordFingers(3, 'left'), chordFingers(4, 'left'), chordFingers(1, 'left')]).toEqual([[1, 3, 5], [5, 3, 1], [5, 3, 2, 1], [5]]);
+  });
+  it('is playable in every exercise', () => {
+    for (const scale of SCALES.filter((s) => s.chords)) for (let key = 0; key < 12; key++) for (const hands of ['right', 'left', 'both'] as const) {
+      for (const drill of ['chords', 'chords7', 'arpeggios', 'arpeggios7'] as const) {
+        const { notes } = makeDrill({ key, scale: scale.id, drill, hands, octaves: 1, range: [21, 108] });
+        const where = `${scale.id} ${key} ${hands} ${drill}`;
+        for (const part of [0, 1]) {
+          const mine = notes.filter((n) => n.part === part);
+          for (const n of mine) expect(n.finger! >= 1 && n.finger! <= 5, where).toBe(true);
+          mine.slice(1).forEach((n, i) => {
+            const before = mine[i];
+            if (n.time === before.time) expect(part ? before.finger! - n.finger! : n.finger! - before.finger!, where).toBeGreaterThan(0);
+            // Within one arpeggio no finger plays two different keys in a row.
+            else if (drill.startsWith('arpeggios') && (i + 1) % (drill === 'arpeggios' ? 7 : 8)) expect(n.finger, where).not.toBe(before.finger);
+          });
+        }
+      }
+    }
   });
 });
