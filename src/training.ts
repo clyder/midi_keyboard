@@ -1,3 +1,4 @@
+import { scaleFingers } from './fingering';
 import { finishSong, pitchClassName, type Song, type SongNote } from './song';
 import { SCALES, degrees, chordsInScale, noteNames, romanChords, scaleChords, tonicFor, tonicName, type Chord, type Scale } from './theory';
 
@@ -73,6 +74,7 @@ interface Placed {
   offset: number;
   at: number;
   beats: number;
+  finger?: number;
 }
 
 export interface DrillOptions {
@@ -114,6 +116,10 @@ export function makeDrill({ key, scale: id, drill, hands, octaves, range }: Dril
     const beats = octaves > 1 ? 0.5 : 1;
     line.slice(0, -1).forEach((offset) => add(group, [offset], beats));
     add(group, [line.at(-1)!], restOfBar(1));
+    for (const [part, hand] of [[0, 'right'], [1, 'left']] as const) {
+      const fingers = scaleFingers(key, scale.id, hand, octaves);
+      group.filter((n) => n.part === part).forEach((n, i) => (n.finger = fingers[i]));
+    }
     groups.push(group);
   } else {
     const up: Chord[] = [...chords, { ...chords[0], root: 12 }];
@@ -157,8 +163,8 @@ export function makeDrill({ key, scale: id, drill, hands, octaves, range }: Dril
   const label = DRILLS.find((d) => d.id === what)!.name.toLowerCase();
   return finishSong({
     title: `${tonicName(tonic)} ${scaleTitle(scale)}${what === 'scale' ? ' scale' : `, ${label}`}`,
-    notes: best.notes.map(({ midi, at: start, beats, part }) => ({
-      midi, part, time: start * beat, duration: beats * beat * 0.95, velocity: part === 0 ? 85 : 70,
+    notes: best.notes.map(({ midi, at: start, beats, part, finger }) => ({
+      midi, part, finger, time: start * beat, duration: beats * beat * 0.95, velocity: part === 0 ? 85 : 70,
     })),
     parts: ['Right hand', 'Left hand'],
     bars: Array.from({ length: Math.ceil(at / 4 - 0.001) }, (_, i) => i * 4 * beat),

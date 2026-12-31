@@ -10,6 +10,8 @@ export interface SongNote {
   part: number;
   /** Played by the backing band instead of the chosen instrument. Drums use General MIDI numbers. */
   voice?: 'chords' | 'bass' | 'drums';
+  /** The finger to play it with, from 1 (thumb) to 5 (little finger). */
+  finger?: number;
 }
 
 export interface Song {

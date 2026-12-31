@@ -16,6 +16,8 @@ export interface StageView {
   vibratoDepth: number;
   /** How hard the distortion is driven, 0 to 1. */
   distortion: number;
+  /** Show which finger plays each note, where the song says so. */
+  fingers: boolean;
   label(midi: number): string | undefined;
 }
 
@@ -35,6 +37,8 @@ const WAVE_TIME = 1100;
 const SLICE = 16;
 /** Vibrato is a small pitch change, so it is drawn larger than life. */
 const VIBRATO_ZOOM = 2.2;
+/** Radius of the circle around a finger number. It stays readable where the keys are narrow. */
+const FINGER = 10;
 const FONT = 'Bahnschrift, "DIN Alternate", system-ui, sans-serif';
 
 /** Mixes a #rrggbb colour with white (amount above 0) or black (below 0). */
@@ -198,7 +202,7 @@ export class Stage {
     if (this.calm.matches) this.drawSteadyLight(view.pressed);
     else this.drawWaves();
     if (view.session) {
-      this.drawNotes(view.session, view.parts);
+      this.drawNotes(view.session, view.parts, view.fingers);
       this.drawLabels(view.session);
     }
     this.drawPiano(view);
@@ -409,7 +413,7 @@ export class Stage {
     return PART_COLOURS[parts.indexOf(note.part)] ?? MUTED;
   }
 
-  private drawNotes(session: Session, parts: number[]) {
+  private drawNotes(session: Session, parts: number[], fingers: boolean) {
     const { ctx } = this;
     ctx.save();
     ctx.beginPath();
@@ -455,30 +459,55 @@ export class Stage {
       ctx.fill();
       ctx.fillStyle = 'rgba(255,255,255,0.45)';
       ctx.fillRect(x + radius, bottom - h + 1, w - radius * 2, 1.5);
-      if (w >= 13 && h >= 17) {
+      const finger = fingers ? note.finger : undefined;
+      if (finger) this.drawFinger(finger, x + w / 2, bottom - FINGER - 3);
+      // On a short note there is only room for one, and the finger matters more here.
+      const lift = finger ? FINGER * 2 + 3 : 0;
+      if (w >= 13 && h >= 17 + lift) {
         ctx.fillStyle = '#10231f';
         ctx.font = `600 ${Math.min(14, w * 0.62)}px ${FONT}`;
-        ctx.fillText(session.song.names?.[note.midi % 12] ?? pitchClassName(note.midi), x + w / 2, bottom - 6);
+        ctx.fillText(session.song.names?.[note.midi % 12] ?? pitchClassName(note.midi), x + w / 2, bottom - 6 - lift);
       }
     }
     ctx.restore();
   }
 
-  private drawPiano({ session, parts, pressed, label }: StageView) {
+  /** A finger number in a circle. The thumb stands out, because that is where the hand moves along. */
+  private drawFinger(finger: number, x: number, y: number) {
+    const { ctx } = this;
+    const thumb = finger === 1;
+    ctx.fillStyle = thumb ? '#fff8e4' : '#10231f';
+    ctx.beginPath();
+    ctx.arc(x, y, FINGER, 0, 7);
+    ctx.fill();
+    ctx.strokeStyle = '#10231f';
+    ctx.lineWidth = 1.5;
+    if (thumb) ctx.stroke();
+    ctx.fillStyle = thumb ? '#10231f' : '#fff8e4';
+    ctx.textAlign = 'center';
+    ctx.font = `700 ${FINGER * 1.5}px ${FONT}`;
+    ctx.fillText(String(finger), x, y + FINGER * 0.53);
+  }
+
+  private drawPiano({ session, parts, pressed, fingers, label }: StageView) {
     const { ctx } = this;
     const top = this.pianoTop;
     const lit = new Map<number, string>();
     const wanted = new Set<number>();
+    const finger = new Map<number, number>();
+    const show = (n: SessionNote) => fingers && n.finger && finger.set(n.midi, n.finger);
     if (session) {
       for (const n of session.notes) {
         // While waiting, notes at this exact moment have not sounded yet.
         if (session.waiting ? n.time >= session.position : n.time > session.position) break;
         if (n.state === 'auto' && n.voice !== 'drums' && session.includes(n) && n.time + n.duration > session.position) {
           lit.set(n.midi, this.colours(n, session, parts).white);
+          show(n);
         }
       }
       for (const n of session.expected()) {
         wanted.add(n.midi);
+        show(n);
         lit.set(n.midi, this.colours(n, session, parts).white);
       }
     }
@@ -496,7 +525,7 @@ export class Stage {
       if (key.black) this.drawBlackKey(key, lit.get(key.midi), lit.has(key.midi) && !wanted.has(key.midi));
     }
     if (session?.song.scale) this.drawScale(session.song.scale);
-    for (const key of this.keys) this.drawKeyText(key, wanted.has(key.midi), lit.has(key.midi), label(key.midi));
+    for (const key of this.keys) this.drawKeyText(key, wanted.has(key.midi), lit.has(key.midi), label(key.midi), finger.get(key.midi));
 
     // The strip of red felt that sits behind the keys of a real piano, and its shadow.
     ctx.fillStyle = this.vertical(top, top + 16, [0, 'rgba(0,0,0,0.45)'], [1, 'rgba(0,0,0,0)']);
@@ -561,13 +590,15 @@ export class Stage {
     }
   }
 
-  private drawKeyText(key: KeyBox, wanted: boolean, lit: boolean, typed: string | undefined) {
+  private drawKeyText(key: KeyBox, wanted: boolean, lit: boolean, typed: string | undefined, finger: number | undefined) {
     const { ctx } = this;
     const { black, width } = key;
     const middle = key.x + width / 2;
     const bottom = this.pianoTop + this.pianoHeight * (black ? 0.63 : 1);
     ctx.textAlign = 'center';
-    if (wanted) {
+    if (finger) {
+      this.drawFinger(finger, middle, bottom - (black ? 34 : 58));
+    } else if (wanted) {
       ctx.fillStyle = '#10231f';
       ctx.beginPath();
       ctx.arc(middle, bottom - (black ? 22 : 54), Math.min(5, width / 4), 0, 7);

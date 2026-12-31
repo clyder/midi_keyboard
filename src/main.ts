@@ -58,6 +58,8 @@ const ui = {
   hands: $<HTMLSelectElement>('hands'),
   octaves: $<HTMLSelectElement>('octaves'),
   octavesBox: $('octavesBox'),
+  fingersBox: $('fingersBox'),
+  fingers: $<HTMLInputElement>('fingers'),
   backingOptions: $('backingOptions'),
   progression: $<HTMLSelectElement>('progression'),
   backingAbout: $('backingAbout'),
@@ -311,7 +313,7 @@ function makeTraining(): Song {
   const chords = !!findScale(scale).chords;
   if (!chords) ui.drill.value = 'scale';
   for (const option of ui.drill.options) option.disabled = !chords && option.value !== 'scale';
-  ui.octavesBox.hidden = ui.drill.value !== 'scale';
+  ui.octavesBox.hidden = ui.fingersBox.hidden = ui.drill.value !== 'scale';
   return makeDrill({
     key, scale, drill: ui.drill.value as Drill, hands: ui.hands.value as Hands, octaves: Number(ui.octaves.value), range: range(),
   });
@@ -459,6 +461,7 @@ function frame(now: number) {
     vibrato: audio.vibrato,
     vibratoDepth: audio.vibratoDepth,
     distortion: distortion.on ? distortion.values.drive / 100 : 0,
+    fingers: ui.fingers.checked,
     label: (m) => (midiConnected || TOUCH ? undefined : computerKeys.labelFor(m)),
   });
   if (session?.finished && playing && session.song.backing) {
@@ -719,6 +722,8 @@ ui.band.querySelectorAll('input').forEach((box) => {
     changeTraining(true);
   });
 });
+ui.fingers.checked = saved.get('fingers', 'on') === 'on';
+ui.fingers.addEventListener('change', () => saved.set('fingers', ui.fingers.checked ? 'on' : 'off'));
 ui.bandVolume.value = saved.get('bandVolume', '70');
 audio.setBandVolume(Number(ui.bandVolume.value) / 100);
 ui.bandVolume.addEventListener('input', () => {
