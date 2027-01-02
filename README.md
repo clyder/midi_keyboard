@@ -23,11 +23,18 @@ It plays the Fluid R3 sounds instead of Musyng Kite, because their licence clear
 
 ## On an Android phone
 
-`npm run phone` makes `share/MIDI Keyboard phone.html`, a small file with the whole app. Copy it to the phone and open it with Chrome. Sounds are downloaded while it is open, so it needs internet.
+Install `MIDI Keyboard.apk` (Android 8 or later). It has the sounds inside and needs no internet. Android warns about it because it does not come from the Play Store.
 
-Tap **Songs and settings** for the instrument, song and MIDI keyboard. The screen shows 25 keys at first; choose your own keyboard's size when you connect one. Connect the keyboard with a USB cable, or connect Bluetooth in the free MIDI BLE Connect app first, because Chrome cannot search for Bluetooth MIDI itself.
+- **USB**: plug the keyboard in, and it connects by itself.
+- **Bluetooth**: turn the keyboard on and tap **Connect MIDI keyboard**. Allow **Nearby devices** the first time. Do not pair it in the Android settings. Before Android 12, allow location and turn it on, because Android requires that to search for Bluetooth devices. After the first time, the app looks for the keyboard when it starts.
 
-Chrome only allows MIDI on addresses it trusts. It is not confirmed that it trusts a file opened from the phone. An `https` address always works.
+On a small screen, tap **Songs and settings** for the instrument, song and MIDI keyboard.
+
+`npm run phone` still makes `share/MIDI Keyboard phone.html`, a small file to open with Chrome. It works for playing on the screen, but Chrome blocks MIDI keyboards for a page opened as a file.
+
+### Building the Android app
+
+`npm run android` makes `share/MIDI Keyboard.apk`. It needs Linux, a JDK and the Android SDK; `android/build.sh` lists the details. Every version must be signed with the same key, or Android refuses to update the app. The key is not in this repository. Raise the version in `package.json` for every new build.
 
 ## On an iPhone or iPad
 
@@ -116,6 +123,7 @@ Space plays and pauses. Bluetooth headphones and speakers add a delay, so use a 
 - `src/device.ts`: telling iPhones, iPads and Android phones apart
 - `src/stage.ts`: drawing the falling notes and piano
 - `scripts/share.ts`: packing the offline version
+- `android/`: the Android app around the page; `src/androidMidi.ts` is the page's side of its MIDI input
 - `src/main.ts`: connecting it all to the page
 
 Sounds come from [smplr](https://github.com/danigb/smplr) and its sample libraries.

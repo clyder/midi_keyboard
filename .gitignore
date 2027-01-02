@@ -3,3 +3,5 @@ dist/
 share/
 *.log
 .claude/
+android/build/
+*.jks

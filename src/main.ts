@@ -1,4 +1,5 @@
 import { AudioEngine, BEND_RANGE } from './audio';
+import { androidApp } from './androidMidi';
 import { ANDROID, APPLE_MOBILE } from './device';
 import { EFFECTS, defaultEffects, readEffects } from './effects';
 import { ComputerKeys, MidiInput, type KeyHandler, type MidiStatus } from './input';
@@ -208,12 +209,20 @@ function showMidiStatus(status: MidiStatus) {
         ? 'This browser has no MIDI support. Use Chrome or Edge.'
         : 'The browser does not allow MIDI when the app is opened this way.',
     off: 'Connect MIDI keyboard',
-    denied: 'MIDI was blocked. Allow it in the site settings, then click here',
-    none: ANDROID
-      ? 'No MIDI keyboard found. Use a USB cable, or connect Bluetooth in the MIDI BLE Connect app first'
-      : APPLE_MOBILE
-        ? 'No MIDI keyboard found. Use a USB cable, or connect it with Bluetooth first'
-        : 'No MIDI keyboard found. Plug one in',
+    denied: androidApp
+      ? 'Bluetooth was not allowed. Allow “Nearby devices” for this app in the Android settings, or use a USB cable'
+      : /^https?:$/.test(location.protocol)
+        ? 'MIDI was blocked. Allow it in the site settings, then click here'
+        : 'The browser does not allow MIDI when the app is opened as a file.',
+    searching: 'Looking for a Bluetooth keyboard…',
+    bluetoothOff: 'No MIDI keyboard found. Use a USB cable, or turn on Bluetooth and tap here',
+    none: androidApp
+      ? 'No MIDI keyboard found. Turn it on, or plug in its USB cable, and tap here'
+      : ANDROID
+        ? 'No MIDI keyboard found. Use a USB cable, or connect Bluetooth in the MIDI BLE Connect app first'
+        : APPLE_MOBILE
+          ? 'No MIDI keyboard found. Use a USB cable, or connect it with Bluetooth first'
+          : 'No MIDI keyboard found. Plug one in',
     connected: status.state === 'connected' ? status.names.join(', ') : '',
     busy: status.state === 'busy' ? `${status.names.join(', ')} is in use by another program` : '',
   }[status.state];
@@ -223,6 +232,7 @@ function showMidiStatus(status: MidiStatus) {
 /** With a MIDI keyboard nobody touches the screen, so a phone would switch it off mid-song. */
 let wakeLock: Promise<WakeLockSentinel | undefined> | null = null;
 async function keepAwake() {
+  if (androidApp) return androidApp.keepAwake(playing || midiConnected);
   if (document.hidden) return;
   if ((playing || midiConnected) && 'wakeLock' in navigator) {
     wakeLock ??= navigator.wakeLock.request('screen').then(

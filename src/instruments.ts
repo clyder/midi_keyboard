@@ -1,3 +1,4 @@
+import { androidApp } from './androidMidi.ts';
 import { APPLE_MOBILE } from './device.ts';
 import { CacheStorage, Soundfont, SplendidGrandPiano, type NoteHandle, type SmplrOptions } from 'smplr';
 
@@ -21,6 +22,11 @@ export const OFFLINE = typeof document !== 'undefined' && !!document.querySelect
 /** The offline version uses the set of sounds that may clearly be passed on. */
 export const OFFLINE_KIT = 'FluidR3_GM';
 
+/** The Android app has the same sounds as files inside it. */
+const inApp = { fetch: (url: string) => fetch(`/sounds/${soundFile(url)}`) };
+/** A simple file name for a sound's address. */
+export const soundFile = (url: string) => decodeURIComponent(url).split('/').pop()!.replace(/#/g, 's').replace(/ /g, '_');
+
 const packed = {
   async fetch(url: string) {
     const sound = document.querySelector(`script[data-sound="${CSS.escape(url)}"]`);
@@ -32,9 +38,9 @@ const packed = {
 
 // Browsers only offer the cache on localhost and https, and may refuse it to a page opened from a file.
 const cached = 'caches' in globalThis && globalThis.location?.protocol.startsWith('http');
-const storage = OFFLINE ? packed : cached ? CacheStorage() : undefined;
+const storage = androidApp ? inApp : OFFLINE ? packed : cached ? CacheStorage() : undefined;
 const shared = storage ? { storage } : {};
-const kit = OFFLINE ? { kit: OFFLINE_KIT } : {};
+const kit = OFFLINE || androidApp ? { kit: OFFLINE_KIT } : {};
 
 // Older iPhones and iPads cannot play Ogg sounds. smplr only avoids them in Safari itself, not in other apps.
 const mp3 = APPLE_MOBILE && !OFFLINE;
