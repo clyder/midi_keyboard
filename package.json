@@ -1,7 +1,7 @@
 {
   "name": "midi_keyboard",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "share": "tsc --noEmit && node scripts/share.ts",
     "phone": "tsc --noEmit && node scripts/share.ts --phone",
+    "android": "tsc --noEmit && node scripts/share.ts --app && android/build.sh",
     "wifi": "npm run build && vite preview --host --port 5174 --strictPort",
     "test": "vitest run"
   },

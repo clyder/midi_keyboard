@@ -1,3 +1,5 @@
+import { AndroidAccess, androidApp, type SearchState } from './androidMidi';
+
 export interface KeyHandler {
   down(midi: number, velocity: number): void;
   up(midi: number): void;
@@ -9,13 +11,13 @@ export interface KeyHandler {
 }
 
 export type MidiStatus =
-  | { state: 'unsupported' | 'off' | 'denied' | 'none' }
+  | { state: SearchState }
   | { state: 'connected'; names: string[] }
   | { state: 'busy'; names: string[] };
 
 /** Listens to every connected MIDI keyboard. */
 export class MidiInput {
-  private access: MIDIAccess | null = null;
+  private access: MIDIAccess | AndroidAccess | null = null;
   private readonly held = new Map<string, Set<number>>();
 
   constructor(
@@ -25,6 +27,7 @@ export class MidiInput {
 
   /** Connects straight away if the browser was given permission before. */
   async connectIfAllowed() {
+    if (androidApp) return this.connectInApp(false);
     if (!navigator.requestMIDIAccess) return this.onStatus({ state: 'unsupported' });
     this.onStatus({ state: 'off' });
     try {
@@ -36,6 +39,7 @@ export class MidiInput {
   }
 
   async connect() {
+    if (androidApp) return this.connectInApp(true);
     if (!navigator.requestMIDIAccess) return this.onStatus({ state: 'unsupported' });
     if (!this.access) {
       try {
@@ -46,6 +50,16 @@ export class MidiInput {
       this.access.onstatechange = () => void this.refresh();
     }
     await this.refresh();
+  }
+
+  /** Every call looks for Bluetooth keyboards again. */
+  private async connectInApp(ask: boolean) {
+    if (!this.access) {
+      this.access = new AndroidAccess();
+      this.access.onstatechange = () => void this.refresh();
+      await this.refresh();
+    }
+    androidApp!.start(ask);
   }
 
   private async refresh() {
@@ -74,7 +88,7 @@ export class MidiInput {
     }
     if (names.length) this.onStatus({ state: 'connected', names });
     else if (busy.length) this.onStatus({ state: 'busy', names: busy });
-    else this.onStatus({ state: 'none' });
+    else this.onStatus({ state: this.access instanceof AndroidAccess ? this.access.search : 'none' });
   }
 
   private message(id: string, data: Uint8Array | null) {
